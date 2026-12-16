@@ -1,0 +1,128 @@
+[project]
+name = "weather-aware-truck-routing"
+version = "1.0.0"
+description = "Weather-aware truck route planning API: routes, checkpoint weather risk and recommendations."
+readme = "../README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "django>=5.2,<5.3",
+    "djangorestframework>=3.16,<4",
+    "drf-spectacular>=0.28,<1",
+    "django-cors-headers>=4.4,<5",
+    "httpx>=0.28,<1",
+    "numpy>=2.1,<3",
+    "whitenoise>=6.8,<7",
+    "gunicorn>=23,<28",
+]
+
+[project.optional-dependencies]
+redis = ["redis>=5,<9"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-django>=4.9",
+    "pytest-cov>=6",
+    "hypothesis>=6.120",
+    "respx>=0.22",
+    "ruff>=0.9",
+    "mypy>=1.14",
+    "django-stubs[compatible-mypy]>=5.2,<5.3",
+    "djangorestframework-stubs[compatible-mypy]>=3.16",
+    "pip-audit>=2.7",
+]
+
+[tool.uv]
+package = false
+
+# ---------------------------------------------------------------------------
+# Ruff: formatting + linting (incl. flake8-bandit security rules)
+# ---------------------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["staticfiles"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort
+    "N",        # pep8-naming
+    "UP",       # pyupgrade
+    "B",        # bugbear
+    "S",        # bandit (security)
+    "C4",       # comprehensions
+    "DTZ",      # timezone-naive datetimes
+    "DJ",       # django
+    "PT",       # pytest style
+    "RET",      # return statements
+    "SIM",      # simplifications
+    "PIE",
+    "T20",      # no print()
+    "ARG",      # unused arguments
+    "PTH",      # pathlib
+    "PL",       # pylint
+    "RUF",
+    "TID",      # tidy imports
+    "PERF",     # performance anti-patterns
+    "FBT",      # boolean positional traps
+]
+ignore = [
+    "PLR0913",  # domain constructors legitimately take many keyword-only args
+    "PLR2004",  # magic values: thresholds are named at the call site
+    "RUF001",   # ambiguous unicode: the spec's ranges ("25–34 mph") are quoted verbatim
+    "RUF002",
+    "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "PLR2004", "ARG001", "FBT001", "S311"]
+"config/settings.py" = ["S105"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["config", "planner"]
+
+[tool.ruff.format]
+docstring-code-format = true
+
+# ---------------------------------------------------------------------------
+# mypy: strict typing everywhere, Django-aware
+# ---------------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
+exclude = ["^staticfiles/"]
+
+[[tool.mypy.overrides]]
+module = ["respx.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["planner.tests.*"]
+disallow_untyped_decorators = false
+
+[tool.django-stubs]
+django_settings_module = "config.test_settings"
+
+# ---------------------------------------------------------------------------
+# pytest
+# ---------------------------------------------------------------------------
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.test_settings"
+testpaths = ["planner/tests"]
+addopts = ["--strict-markers", "--strict-config", "-ra"]
+filterwarnings = ["error"]
+markers = ["live: hits real upstream APIs (excluded by default; run with -m live)"]
+
+[tool.coverage.run]
+source = ["planner", "config"]
+branch = true
+omit = ["*/tests/*", "config/wsgi.py", "config/asgi.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "@overload"]

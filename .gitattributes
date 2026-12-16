@@ -1,0 +1,4 @@
+* text=auto eol=lf
+
+# Recorded upstream API responses used as test fixtures.
+backend/planner/tests/fixtures/*.json linguist-generated=true -diff
