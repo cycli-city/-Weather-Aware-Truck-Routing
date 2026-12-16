@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { usePlannerStore } from "../../state/store";
 import { corridorFixture, planFixture } from "../../test/fixtures";
-import { renderWithQueries, resetStore, stubApi } from "../../test/render";
+import { apiError, renderWithQueries, resetStore, stubApi } from "../../test/render";
 import { ForecastBar } from "./ForecastBar";
 
 const store = () => usePlannerStore.getState();
@@ -73,5 +73,15 @@ describe("ForecastBar", () => {
     expect(store().playing).toBe(true);
     await userEvent.click(screen.getByRole("button", { name: "Pause forecast playback" }));
     expect(store().playing).toBe(false);
+  });
+
+  it("explains when the heatmap cannot be loaded", async () => {
+    vi.restoreAllMocks();
+    const message =
+      "The weather forecast service is receiving too many requests. Try again in a minute.";
+    stubApi({ "/api/v1/corridor-forecast": () => apiError(503, "upstream_rate_limited", message) });
+    renderWithQueries(<ForecastBar />);
+
+    expect(await screen.findByText(`Weather heatmap unavailable. ${message}`)).toBeVisible();
   });
 });

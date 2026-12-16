@@ -53,6 +53,5 @@ export function useCorridorForecast(plan: PlanResponse | null) {
     },
     enabled: plan !== null,
     staleTime: 30 * MINUTE,
-    retry: 1,
   });
 }

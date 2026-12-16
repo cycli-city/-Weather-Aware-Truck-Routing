@@ -64,7 +64,7 @@ A suggested order for the recorded walkthrough. Use the hosted app, or run
 
 ## 7:00 · Quality (45 s)
 
-- About 440 automated tests:
+- About 450 automated tests:
   - backend property tests on the rules;
   - every API response validated against the OpenAPI schema;
   - Playwright end-to-end tests against the production build, including an
