@@ -44,8 +44,9 @@ class TestCorridorForecast:
         assert frames.size == 49 * cells.size * len(data["channels"])
         assert cells.max() < data["grid"]["columns"] * data["grid"]["rows"]
         assert [channel["name"] for channel in data["channels"]] == [
-            "risk_level", "wind_mph", "rain_in_hr", "snow_in_hr",
+            "wind_mph", "rain_in_hr", "snow_in_hr",
         ]  # fmt: skip
+        assert all(len(channel["risk_levels"]) == 255 for channel in data["channels"])
 
     @pytest.mark.parametrize(
         "routes",

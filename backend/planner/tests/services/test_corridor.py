@@ -1,18 +1,22 @@
-"""CorridorForecaster: frame layout, byte encoding and load-aware risk."""
+"""CorridorForecaster: frame layout, byte encoding and the per-channel risk lookups."""
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
 
 import numpy as np
+from hypothesis import given
+from hypothesis import strategies as st
 
 from planner.domain.geo import LatLon, Path
+from planner.domain.risk import SPEC_RULESET, Hazard, RiskLevel, risk_levels
 from planner.services.corridor import CHANNELS, MISSING_BYTE, CorridorForecaster
 from planner.services.forecasts import ForecastService
 from planner.tests.services.fakes import DictCache, FakeForecastProvider, WeatherFunction
 
 START = datetime(2026, 12, 16, 15, 40, tzinfo=UTC)
 PATH = Path.from_points([(40.0, -90.0), (40.0, -88.0)])
+WIND, RAIN, SNOW = range(3)
 
 
 def forecaster(weather: WeatherFunction) -> CorridorForecaster:
@@ -31,6 +35,10 @@ def constant(wind: float, rain: float = 0.0, snow: float = 0.0) -> WeatherFuncti
     return weather
 
 
+def test_channels_are_wind_rain_and_snow() -> None:
+    assert [channel.hazard for channel in CHANNELS] == [Hazard.WIND, Hazard.RAIN, Hazard.SNOW]
+
+
 def test_frames_cover_48_hours_from_the_departure_hour() -> None:
     result = forecaster(constant(5.0)).forecast([PATH], start=START, load_lb=0.0)
 
@@ -45,32 +53,61 @@ def test_values_are_quantized_with_documented_scales() -> None:
     )
     frame = result.frames[10]
 
-    assert np.all(frame[:, 1] == round(33.3 / CHANNELS[1].scale))  # wind 0.5 mph steps
-    assert np.all(frame[:, 2] == round(0.37 / CHANNELS[2].scale))
-    assert np.all(frame[:, 3] == round(1.5 / CHANNELS[3].scale))
-    assert np.all(frame[:, 0] == 2)  # rain 0.37 in/hr → High
+    assert np.all(frame[:, WIND] == round(33.3 / CHANNELS[WIND].scale))  # 0.5 mph steps
+    assert np.all(frame[:, RAIN] == round(0.37 / CHANNELS[RAIN].scale))
+    assert np.all(frame[:, SNOW] == round(1.5 / CHANNELS[SNOW].scale))
 
 
-def test_risk_channel_applies_load_rules() -> None:
-    light = forecaster(constant(47.0)).forecast([PATH], start=START, load_lb=20_000.0)
-    heavy = forecaster(constant(47.0)).forecast([PATH], start=START, load_lb=35_000.0)
+def test_risk_lookups_apply_the_load_rules_to_wind() -> None:
+    def wind_lookup(load_lb: float) -> tuple[int, ...]:
+        result = forecaster(constant(5.0)).forecast([PATH], start=START, load_lb=load_lb)
+        return result.channels[WIND].risk_levels
 
-    assert np.all(light.frames[..., 0] == 3)  # Severe
-    assert np.all(heavy.frames[..., 0] == 4)  # No Travel
+    byte_47_mph = round(47.0 / CHANNELS[WIND].scale)
+    assert wind_lookup(20_000.0)[byte_47_mph] == RiskLevel.SEVERE
+    assert wind_lookup(35_000.0)[byte_47_mph] == RiskLevel.NO_TRAVEL
+
+
+def test_risk_lookups_cover_every_byte_value_but_the_missing_marker() -> None:
+    result = forecaster(constant(5.0)).forecast([PATH], start=START, load_lb=0.0)
+
+    for encoded in result.channels:
+        assert len(encoded.risk_levels) == MISSING_BYTE
+        assert encoded.risk_levels[0] == RiskLevel.LOW
+        assert list(encoded.risk_levels) == sorted(encoded.risk_levels)  # monotone
+
+
+@given(
+    st.integers(0, MISSING_BYTE - 1),
+    st.integers(0, MISSING_BYTE - 1),
+    st.integers(0, MISSING_BYTE - 1),
+    st.sampled_from([0.0, 25_000.0, 30_000.0, 30_001.0, 40_000.0, 40_001.0, 80_000.0]),
+)
+def test_max_of_channel_lookups_equals_the_full_ruleset(
+    wind: int, rain: int, snow: int, load_lb: float
+) -> None:
+    """The browser classifies a pixel as max(lookup[byte]) over channels; that must
+    be exactly the server's rule evaluation for the same (quantized) weather."""
+    lookups = [channel.risk_lookup(load_lb=load_lb, ruleset=SPEC_RULESET) for channel in CHANNELS]
+    bytes_ = (wind, rain, snow)
+    from_lookups = max(lookup[value] for lookup, value in zip(lookups, bytes_, strict=True))
+
+    values = [value * channel.scale for value, channel in zip(bytes_, CHANNELS, strict=True)]
+    expected = risk_levels([values[0]], [values[1]], [values[2]], load_lb=load_lb)[0]
+    assert from_lookups == expected
 
 
 def test_out_of_range_values_saturate_below_the_missing_marker() -> None:
     result = forecaster(constant(wind=300.0)).forecast([PATH], start=START, load_lb=0.0)
-    assert np.all(result.frames[..., 1] == MISSING_BYTE - 1)
+    assert np.all(result.frames[..., WIND] == MISSING_BYTE - 1)
 
 
-def test_missing_forecasts_are_marked_in_every_channel() -> None:
+def test_missing_forecasts_are_marked() -> None:
     def gappy(_point: LatLon, hours: np.ndarray) -> dict[str, np.ndarray]:
         wind = np.full(hours.size, 5.0)
         wind[15 + 3] = np.nan  # 18:00 UTC on the first day → frame 3
         return {"wind": wind, "rain": np.zeros(hours.size), "snow": np.zeros(hours.size)}
 
     result = forecaster(gappy).forecast([PATH], start=START, load_lb=0.0)
-    assert np.all(result.frames[3, :, 0] == MISSING_BYTE)
-    assert np.all(result.frames[3, :, 1] == MISSING_BYTE)
-    assert np.all(result.frames[4, :, 0] == 0)
+    assert np.all(result.frames[3, :, WIND] == MISSING_BYTE)
+    assert np.all(result.frames[4, :, WIND] == round(5.0 / CHANNELS[WIND].scale))
