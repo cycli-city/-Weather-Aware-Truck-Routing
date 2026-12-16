@@ -8,9 +8,7 @@ unknown unit is a hard error instead.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Any, Final
 
@@ -18,6 +16,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from planner.domain.geo import LatLon
+from planner.domain.places import Place, matches_region, split_region_hint
 from planner.domain.units import (
     CENTIMETERS_PER_INCH,
     KMH_PER_MPH,
@@ -187,50 +186,6 @@ def _factor(table: Mapping[str, float], unit: str) -> float:
 # ---------------------------------------------------------------------------
 # Geocoding
 # ---------------------------------------------------------------------------
-US_STATES: Final[Mapping[str, str]] = {
-    "AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "CA": "California",
-    "CO": "Colorado", "CT": "Connecticut", "DE": "Delaware", "DC": "District of Columbia",
-    "FL": "Florida", "GA": "Georgia", "HI": "Hawaii", "ID": "Idaho", "IL": "Illinois",
-    "IN": "Indiana", "IA": "Iowa", "KS": "Kansas", "KY": "Kentucky", "LA": "Louisiana",
-    "ME": "Maine", "MD": "Maryland", "MA": "Massachusetts", "MI": "Michigan", "MN": "Minnesota",
-    "MS": "Mississippi", "MO": "Missouri", "MT": "Montana", "NE": "Nebraska", "NV": "Nevada",
-    "NH": "New Hampshire", "NJ": "New Jersey", "NM": "New Mexico", "NY": "New York",
-    "NC": "North Carolina", "ND": "North Dakota", "OH": "Ohio", "OK": "Oklahoma",
-    "OR": "Oregon", "PA": "Pennsylvania", "RI": "Rhode Island", "SC": "South Carolina",
-    "SD": "South Dakota", "TN": "Tennessee", "TX": "Texas", "UT": "Utah", "VT": "Vermont",
-    "VA": "Virginia", "WA": "Washington", "WV": "West Virginia", "WI": "Wisconsin",
-    "WY": "Wyoming",
-}  # fmt: skip
-CA_PROVINCES: Final[Mapping[str, str]] = {
-    "AB": "Alberta", "BC": "British Columbia", "MB": "Manitoba", "NB": "New Brunswick",
-    "NL": "Newfoundland and Labrador", "NS": "Nova Scotia", "NT": "Northwest Territories",
-    "NU": "Nunavut", "ON": "Ontario", "PE": "Prince Edward Island", "QC": "Quebec",
-    "SK": "Saskatchewan", "YT": "Yukon",
-}  # fmt: skip
-_REGION_CODES: Final = {**US_STATES, **CA_PROVINCES}
-_REGION_ABBREVIATIONS: Final = {name.lower(): code for code, name in _REGION_CODES.items()}
-_TRAILING_REGION = re.compile(r"^(?P<name>.+?)[\s,]+(?P<region>[A-Za-z]{2})$")
-
-
-@dataclass(frozen=True, slots=True)
-class Place:
-    name: str
-    region: str | None
-    country_code: str
-    location: LatLon
-    population: int | None
-
-    @property
-    def label(self) -> str:
-        """Trucking-style label: ``"Denver, CO"`` (country appended outside the US)."""
-        region = self.region or ""
-        short_region = _REGION_ABBREVIATIONS.get(region.lower(), region)
-        parts = [self.name, *([short_region] if short_region else [])]
-        if self.country_code != "US":
-            parts.append(self.country_code)
-        return ", ".join(parts)
-
-
 class OpenMeteoGeocodingProvider:
     """City/town search (GeoNames-backed), including US ZIP and Canadian postal codes."""
 
@@ -257,24 +212,8 @@ class OpenMeteoGeocodingProvider:
         ]
         if region_hint:
             # Stable sort: matching places first, the provider's relevance order otherwise.
-            places.sort(key=lambda place: not _matches_region(place, region_hint))
+            places.sort(key=lambda place: not matches_region(place, region_hint))
         return places[:limit]
-
-
-def split_region_hint(query: str) -> tuple[str, str | None]:
-    """``"Kansas City, MO"`` / ``"kansas city mo"`` → ``("Kansas City", "MO")``.
-
-    A trailing US state or Canadian province (two-letter code, or full name
-    after a comma) becomes a ranking hint; anything else is searched verbatim.
-    """
-    cleaned = " ".join(query.split())
-    match = _TRAILING_REGION.match(cleaned)
-    if match and match["region"].upper() in _REGION_CODES:
-        return match["name"].rstrip(","), match["region"].upper()
-    if "," in cleaned:  # "Chicago, Illinois" → ("Chicago", "IL")
-        name, region = (part.strip() for part in cleaned.split(",", 1))
-        return name, _REGION_ABBREVIATIONS.get(region.lower())
-    return cleaned, None
 
 
 def _parse_place(result: Mapping[str, Any], allowed_countries: set[str]) -> Place | None:
@@ -292,7 +231,3 @@ def _parse_place(result: Mapping[str, Any], allowed_countries: set[str]) -> Plac
         )
     except (KeyError, TypeError, ValueError):
         return None  # skip malformed entries rather than failing the whole search
-
-
-def _matches_region(place: Place, region_code: str) -> bool:
-    return (place.region or "").lower() == _REGION_CODES[region_code].lower()

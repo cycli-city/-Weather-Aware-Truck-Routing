@@ -4,17 +4,20 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
 from planner.domain.risk import (
+    MISSING_LEVEL,
     SPEC_RULESET,
     Hazard,
     HazardRule,
     RiskLevel,
     Threshold,
     assess_risk,
+    risk_levels,
 )
 
 LOW, MODERATE, HIGH, SEVERE, NO_TRAVEL = (
@@ -193,3 +196,39 @@ def test_overall_level_is_max_of_hazards(
 ) -> None:
     result = assess_risk(wind_mph=wind, rain_in_hr=rain, snow_in_hr=snow, load_lb=load)
     assert result.level == max(hazard.level for hazard in result.hazards)
+
+
+@given(
+    st.lists(st.tuples(measurements, measurements, measurements), min_size=1, max_size=40),
+    loads,
+)
+def test_vectorized_levels_agree_with_assess_risk(
+    samples: list[tuple[float, float, float]], load: float
+) -> None:
+    wind, rain, snow = (np.array(column) for column in zip(*samples, strict=True))
+    vectorized = risk_levels(wind, rain, snow, load_lb=load)
+    expected = [
+        assess_risk(wind_mph=w, rain_in_hr=r, snow_in_hr=s, load_lb=load).level
+        for w, r, s in samples
+    ]
+    assert vectorized.tolist() == [int(level) for level in expected]
+
+
+@pytest.mark.parametrize(
+    ("wind", "rain", "snow", "load", "expected"),
+    [
+        (34.99, 0.25, 1.0, 45_000.0, MODERATE),  # every boundary on the "lower" side
+        (35.0, 0.0, 0.0, 40_000.01, SEVERE),
+        (45.0, 0.0, 0.0, 30_000.01, NO_TRAVEL),
+        (0.0, 1.0001, 0.0, 0.0, NO_TRAVEL),
+    ],
+)
+def test_vectorized_boundaries(
+    wind: float, rain: float, snow: float, load: float, expected: RiskLevel
+) -> None:
+    assert risk_levels([wind], [rain], [snow], load_lb=load)[0] == expected
+
+
+def test_vectorized_missing_values() -> None:
+    levels = risk_levels([10.0, math.nan], [0.0, 0.0], [0.0, 0.0], load_lb=0.0)
+    assert levels.tolist() == [int(LOW), MISSING_LEVEL]

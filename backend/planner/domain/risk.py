@@ -35,6 +35,9 @@ import math
 from dataclasses import dataclass
 from enum import IntEnum, StrEnum
 
+import numpy as np
+from numpy.typing import ArrayLike, NDArray
+
 
 class RiskLevel(IntEnum):
     """Ordered risk levels; the integer value doubles as the risk score (0–4)."""
@@ -245,3 +248,49 @@ def assess_risk(
 def _assess_table_only(rule: HazardRule, value: float) -> HazardAssessment:
     level = rule.classify(value)
     return HazardAssessment(rule.hazard, value, level, level, load_rule=None)
+
+
+MISSING_LEVEL = -1
+
+
+def risk_levels(
+    wind_mph: ArrayLike,
+    rain_in_hr: ArrayLike,
+    snow_in_hr: ArrayLike,
+    *,
+    load_lb: float,
+    ruleset: RiskRuleset = SPEC_RULESET,
+) -> NDArray[np.int8]:
+    """Vectorized overall risk level for many measurements (``MISSING_LEVEL`` for NaN).
+
+    Evaluates exactly the same rule objects as :func:`assess_risk` (a property
+    test asserts the two agree), at numpy speed for heatmap grids.
+    """
+    wind = np.asarray(wind_mph, dtype=np.float64)
+    rain = np.asarray(rain_in_hr, dtype=np.float64)
+    snow = np.asarray(snow_in_hr, dtype=np.float64)
+
+    wind_level = _classify_array(ruleset.wind, wind)
+    for rule in ruleset.load_rules:
+        applies = wind >= rule.min_wind_mph
+        if rule.max_wind_mph is not None:
+            applies &= wind < rule.max_wind_mph
+        if rule.min_load_lb is not None and not load_lb > rule.min_load_lb:
+            continue
+        wind_level = np.where(applies, np.maximum(wind_level, int(rule.level)), wind_level)
+
+    level = np.maximum(
+        wind_level,
+        np.maximum(_classify_array(ruleset.rain, rain), _classify_array(ruleset.snow, snow)),
+    )
+    missing = np.isnan(wind) | np.isnan(rain) | np.isnan(snow)
+    return np.where(missing, MISSING_LEVEL, level).astype(np.int8)
+
+
+def _classify_array(rule: HazardRule, values: NDArray[np.float64]) -> NDArray[np.int8]:
+    # Thresholds ascend, so the last one reached is the highest level reached.
+    level = np.zeros(values.shape, dtype=np.int8)
+    for threshold in rule.thresholds:
+        reached = values >= threshold.value if threshold.inclusive else values > threshold.value
+        level = np.where(reached, np.int8(threshold.level), level)
+    return level

@@ -12,13 +12,9 @@ import numpy as np
 import pytest
 
 from planner.domain.geo import LatLon
+from planner.domain.places import Place, parse_coordinates, split_region_hint
 from planner.providers.errors import UpstreamRateLimitedError, UpstreamResponseError
-from planner.providers.open_meteo import (
-    OpenMeteoForecastProvider,
-    OpenMeteoGeocodingProvider,
-    Place,
-    split_region_hint,
-)
+from planner.providers.open_meteo import OpenMeteoForecastProvider, OpenMeteoGeocodingProvider
 from planner.tests.conftest import load_fixture
 from planner.tests.providers.conftest import make_client
 
@@ -196,6 +192,24 @@ class TestGeocoding:
     def test_label_outside_the_us_includes_country(self) -> None:
         place = Place("Toronto", "Ontario", "CA", LatLon(43.7, -79.4), 2_600_000)
         assert place.label == "Toronto, ON, CA"
+
+    def test_label_without_region_or_country(self) -> None:
+        assert Place("41.87810, -87.62980", None, None, LatLon(41.8781, -87.6298)).label == (
+            "41.87810, -87.62980"
+        )
+
+    @pytest.mark.parametrize(
+        ("query", "expected"),
+        [
+            ("41.8781, -87.6298", LatLon(41.8781, -87.6298)),
+            ("41.8781 -87.6298", LatLon(41.8781, -87.6298)),
+            ("+39.7,-104.99", LatLon(39.7, -104.99)),
+            ("95.0, 10.0", None),  # latitude out of range
+            ("Chicago", None),
+        ],
+    )
+    def test_parse_coordinates(self, query: str, expected: LatLon | None) -> None:
+        assert parse_coordinates(query) == expected
 
 
 def test_values_are_float_arrays_with_nan_for_missing() -> None:

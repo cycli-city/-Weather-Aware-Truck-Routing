@@ -30,6 +30,7 @@ dev = [
     "django-stubs[compatible-mypy]>=5.2,<5.3",
     "djangorestframework-stubs[compatible-mypy]>=3.16",
     "pip-audit>=2.7",
+    "types-jsonschema>=4.23",
 ]
 
 [tool.uv]
@@ -77,7 +78,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"**/tests/**" = ["S101", "PLR2004", "ARG001", "FBT001", "S311"]
+"**/tests/**" = ["S101", "PLR2004", "ARG001", "FBT001", "S311", "PLR0917"]  # pytest fixtures are positional
 "config/settings.py" = ["S105"]
 
 [tool.ruff.lint.isort]
@@ -103,6 +104,7 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 module = ["planner.tests.*"]
 disallow_untyped_decorators = false
+disallow_untyped_calls = false  # drf-spectacular's generator API is untyped
 
 [tool.django-stubs]
 django_settings_module = "config.test_settings"
@@ -114,7 +116,11 @@ django_settings_module = "config.test_settings"
 DJANGO_SETTINGS_MODULE = "config.test_settings"
 testpaths = ["planner/tests"]
 addopts = ["--strict-markers", "--strict-config", "-ra"]
-filterwarnings = ["error"]
+filterwarnings = [
+    "error",
+    # STATIC_ROOT only exists after `collectstatic` (done in the Docker build).
+    "ignore:No directory at:UserWarning",
+]
 markers = ["live: hits real upstream APIs (excluded by default; run with -m live)"]
 
 [tool.coverage.run]
