@@ -21,6 +21,7 @@ from numpy.typing import NDArray
 from planner.domain.geo import LatLon
 from planner.domain.hos import DutySchedule
 from planner.domain.route import DrivingRoute
+from planner.domain.timeline import elapsed_at
 
 FloatArray = NDArray[np.float64]
 
@@ -79,7 +80,7 @@ def place_checkpoints(
     distances = checkpoint_distances(route.distance_m, interval_m)
     lat, lon = route.path.positions_at(distances)
     drive = route.drive_s_at(distances)
-    elapsed = schedule.elapsed_s_array(drive)
+    elapsed = elapsed_at(route, schedule, distances)
     starts, ends = span_bounds(distances)
     return tuple(
         Checkpoint(

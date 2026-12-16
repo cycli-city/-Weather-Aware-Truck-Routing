@@ -168,11 +168,15 @@ SPECTACULAR_SETTINGS = {
         "recommends the safest route."
     ),
     "VERSION": "1.0.0",
+    "OAS_VERSION": "3.1.0",  # JSON-Schema compatible: responses are validated against it in tests
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
     "ENUM_NAME_OVERRIDES": {
         "RiskLevelEnum": "planner.api.serializers.RISK_LEVEL_CHOICES",
         "HazardEnum": "planner.api.serializers.HAZARD_CHOICES",
+        "StopKindEnum": "planner.api.serializers.STOP_KIND_CHOICES",
+        "CriterionEnum": "planner.api.serializers.CRITERION_CHOICES",
+        "NoticeSeverityEnum": "planner.api.serializers.NOTICE_SEVERITY_CHOICES",
     },
 }
 
@@ -209,7 +213,7 @@ PLANNER = {
     "HTTP_USER_AGENT": env_str("HTTP_USER_AGENT", "weather-aware-truck-routing/1.0"),
     "HTTP_TIMEOUT_S": env_float("HTTP_TIMEOUT_S", 20.0, minimum=1.0),
     "VALHALLA_URL": env_str("VALHALLA_URL", "https://valhalla1.openstreetmap.de"),
-    "VALHALLA_MAX_DISTANCE_KM": env_float("VALHALLA_MAX_DISTANCE_KM", 1450.0, minimum=10.0),
+    "VALHALLA_MAX_DISTANCE_KM": env_float("VALHALLA_MAX_DISTANCE_KM", 1490.0, minimum=10.0),
     "OSRM_URL": env_str("OSRM_URL", "https://router.project-osrm.org"),
     "OPEN_METEO_FORECAST_URL": env_str(
         "OPEN_METEO_FORECAST_URL", "https://api.open-meteo.com/v1/forecast"
@@ -222,8 +226,8 @@ PLANNER = {
     "CHECKPOINT_WEATHER_LOCATION_BUDGET": env_int(
         "CHECKPOINT_WEATHER_LOCATION_BUDGET", 250, minimum=10
     ),
-    "HEATMAP_CELL_BUDGET": env_int("HEATMAP_CELL_BUDGET", 200, minimum=20),
-    "CORRIDOR_RADIUS_MI": env_float("CORRIDOR_RADIUS_MI", 40.0, minimum=5.0),
+    "HEATMAP_CELL_BUDGET": env_int("HEATMAP_CELL_BUDGET", 250, minimum=20),
+    "CORRIDOR_RADIUS_MI": env_float("CORRIDOR_RADIUS_MI", 30.0, minimum=5.0),
     "TRUCK_SPEED_LIMIT_MPH": env_float("TRUCK_SPEED_LIMIT_MPH", 65.0, minimum=0.0),
     "TRUCK_TARE_WEIGHT_LB": env_float("TRUCK_TARE_WEIGHT_LB", 35_000.0, minimum=0.0),
     "WEATHER_CACHE_TTL_S": env_int("WEATHER_CACHE_TTL_S", 30 * 60, minimum=0),

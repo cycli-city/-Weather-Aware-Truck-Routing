@@ -99,7 +99,26 @@ def test_full_tie_is_broken_by_route_id_deterministically() -> None:
 def test_ranking_orders_all_routes() -> None:
     result = recommend([score("A", severe=30), score("B", severe=0, high=20), score("C", severe=0)])
     assert result.ranking == ("C", "B", "A")
-    assert result.runner_up == "B"
+    assert result.compared_with == "B"  # nothing is faster than C, so: the runner-up
+
+
+def test_a_slower_winner_is_explained_against_the_fastest_route() -> None:
+    # A is fastest but stormy; B and C are safe. Drivers ask "why not A?".
+    result = recommend(
+        [
+            score("A", severe=40, hours=10.0),
+            score("B", severe=0, hours=10.2),
+            score("C", severe=0, hours=10.5),
+        ]
+    )
+
+    assert result.route_id == "B"
+    assert result.compared_with == "A"
+    assert result.decisive is Criterion.SEVERE_MILES
+    assert result.rationale == (
+        "Route B has fewer Severe-risk miles than the faster Route A (0 mi vs 40 mi), "
+        "for 12m more travel time."
+    )
 
 
 def test_without_weather_ranks_by_time_only() -> None:
@@ -110,13 +129,17 @@ def test_without_weather_ranks_by_time_only() -> None:
     assert result.route_id == "B"
     assert result.criteria == TIME_ONLY_CRITERIA
     assert not result.weather_aware
-    assert result.rationale.startswith("Weather data is unavailable")
+    assert result.rationale == (
+        "Weather data is unavailable, so the fastest route is recommended: "
+        "Route B (11h 00m vs 12h 00m on Route A)."
+    )
 
 
 def test_single_route() -> None:
     result = recommend([score("A")])
 
     assert result.route_id == "A"
+    assert result.compared_with is None
     assert result.criteria == WEATHER_AWARE_CRITERIA
     assert result.rationale == "Route A is the only route option found."
 
@@ -125,26 +148,23 @@ def test_single_route() -> None:
     ("scores", "expected"),
     [
         (
-            [score("A"), score("B", no_travel=12)],
-            "Route A avoids No-Travel conditions entirely (Route B crosses 12 mi of them).",
+            [score("A", hours=9), score("B", no_travel=12, hours=8)],
+            "Route A has fewer No-Travel miles than the faster Route B (0 mi vs 12 mi), "
+            "for 1h 00m more travel time.",
         ),
         (
-            [score("A", no_travel=3), score("B", no_travel=12)],
-            "Every route crosses No-Travel conditions; Route A has the fewest "
-            "(3 mi vs 12 mi on Route B).",
-        ),
-        (
-            [score("A", severe=0), score("C", severe=18.2)],
-            "Route A has the fewest Severe-risk miles (0 mi vs 18 mi on Route C).",
+            [score("A", severe=0, hours=9), score("C", severe=18.2, hours=10)],
+            "Route A has fewer Severe-risk miles than Route C (0 mi vs 18 mi) and is also faster.",
         ),
         (
             [score("A", high=12.4), score("B", high=12.6)],
-            "Route A has the fewest High-risk miles (12.4 mi vs 12.6 mi on Route B).",
+            "Route A has fewer High-risk miles than Route B (12.4 mi vs 12.6 mi) "
+            "for the same travel time.",
         ),
         (
             [score("A", average=0.21), score("B", average=0.35)],
-            "Severe and High exposure is equal, and Route A has the lower average risk "
-            "(0.21 vs 0.35 on Route B).",
+            "Route A has a lower average risk than Route B (0.21 vs 0.35) "
+            "for the same travel time.",
         ),
         (
             [score("A", hours=14.0833), score("B", hours=14.6667)],

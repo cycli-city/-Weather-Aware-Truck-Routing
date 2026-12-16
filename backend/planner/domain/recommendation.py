@@ -13,6 +13,10 @@ earlier ones. Values are compared after quantizing to a resolution well below
 anything meaningful (0.1 mi, 0.01 risk points, 1 minute) so floating-point noise
 can never decide a recommendation. Remaining ties fall back to the route id,
 which keeps the result deterministic.
+
+The rationale contrasts the winner with the *fastest* route when that one is
+faster ("why not the fastest?" is what a driver asks), otherwise with the
+runner-up, and names the first criterion on which the winner is better.
 """
 
 from __future__ import annotations
@@ -21,6 +25,7 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Final
 
 
 class Criterion(StrEnum):
@@ -65,29 +70,38 @@ class Recommendation:
     route_id: str
     ranking: tuple[str, ...]
     criteria: tuple[CriterionSpec, ...]
-    decisive: Criterion | None
-    runner_up: str | None
+    compared_with: str | None  # the route the rationale contrasts the winner with
+    decisive: Criterion | None  # first criterion on which the winner beats that route
     rationale: str
+    scores: tuple[RouteScore, ...]  # in ranking order; the decision matrix shown to users
 
     @property
     def weather_aware(self) -> bool:
         return self.criteria == WEATHER_AWARE_CRITERIA
 
 
+_COMPARATIVE_PHRASES: Final = {
+    Criterion.NO_TRAVEL_MILES: "fewer No-Travel miles",
+    Criterion.SEVERE_MILES: "fewer Severe-risk miles",
+    Criterion.HIGH_MILES: "fewer High-risk miles",
+    Criterion.AVERAGE_RISK: "a lower average risk",
+}
+
+
 def recommend(scores: Sequence[RouteScore]) -> Recommendation:
-    """Rank routes and explain why the winner beat the runner-up."""
+    """Rank routes and explain the choice in one sentence."""
     if not scores:
         raise ValueError("At least one route is required.")
     if len({score.route_id for score in scores}) != len(scores):
         raise ValueError("Route ids must be unique.")
+    for score in scores:
+        if Criterion.TRAVEL_TIME not in score.values:
+            raise ValueError(f"Route {score.route_id} has no travel time.")
 
     weather_aware = all(
         all(spec.criterion in score.values for spec in WEATHER_AWARE_CRITERIA) for score in scores
     )
     criteria = WEATHER_AWARE_CRITERIA if weather_aware else TIME_ONLY_CRITERIA
-    for score in scores:
-        if Criterion.TRAVEL_TIME not in score.values:
-            raise ValueError(f"Route {score.route_id} has no travel time.")
 
     def sort_key(score: RouteScore) -> tuple[tuple[int, ...], str]:
         return (
@@ -97,77 +111,92 @@ def recommend(scores: Sequence[RouteScore]) -> Recommendation:
 
     ranked = sorted(scores, key=sort_key)
     best = ranked[0]
-    runner_up = ranked[1] if len(ranked) > 1 else None
-    decisive = _decisive_criterion(best, runner_up, criteria)
+    rival = _rival(best, ranked)
+    decisive = _decisive_criterion(best, rival, criteria)
     return Recommendation(
         route_id=best.route_id,
         ranking=tuple(score.route_id for score in ranked),
         criteria=criteria,
+        compared_with=rival.route_id if rival else None,
         decisive=decisive,
-        runner_up=runner_up.route_id if runner_up else None,
-        rationale=_rationale(best, runner_up, decisive, weather_aware=weather_aware),
+        rationale=_rationale(best, rival, decisive, weather_aware=weather_aware),
+        scores=tuple(ranked),
     )
 
 
+def _rival(best: RouteScore, ranked: Sequence[RouteScore]) -> RouteScore | None:
+    """The route to explain the choice against.
+
+    When a faster route exists, the question a driver asks is "why not the
+    fastest?", so the rival is the fastest route. Otherwise it is the runner-up.
+    """
+    best_time = TRAVEL_TIME.quantize(best.values[Criterion.TRAVEL_TIME])
+    faster = [
+        score
+        for score in ranked[1:]
+        if TRAVEL_TIME.quantize(score.values[Criterion.TRAVEL_TIME]) < best_time
+    ]
+    if faster:
+        return min(
+            faster,
+            key=lambda score: (
+                TRAVEL_TIME.quantize(score.values[Criterion.TRAVEL_TIME]),
+                score.route_id,
+            ),
+        )
+    return ranked[1] if len(ranked) > 1 else None
+
+
 def _decisive_criterion(
-    best: RouteScore, runner_up: RouteScore | None, criteria: Sequence[CriterionSpec]
+    best: RouteScore, rival: RouteScore | None, criteria: Sequence[CriterionSpec]
 ) -> Criterion | None:
-    if runner_up is None:
+    if rival is None:
         return None
     for spec in criteria:
-        if spec.quantize(best.values[spec.criterion]) < spec.quantize(
-            runner_up.values[spec.criterion]
-        ):
+        if spec.quantize(best.values[spec.criterion]) < spec.quantize(rival.values[spec.criterion]):
             return spec.criterion
     return None  # tied on every criterion
 
 
 def _rationale(
     best: RouteScore,
-    runner_up: RouteScore | None,
+    rival: RouteScore | None,
     decisive: Criterion | None,
     *,
     weather_aware: bool,
 ) -> str:
     name = f"Route {best.route_id}"
-    if runner_up is None:
+    if rival is None:
         return f"{name} is the only route option found."
-    other = f"Route {runner_up.route_id}"
+    other = f"Route {rival.route_id}"
     if decisive is None:
         return f"{name} and {other} are equivalent on every criterion; {name} is listed first."
-    mine, theirs = best.values[decisive], runner_up.values[decisive]
-    if not weather_aware:
-        return (
-            f"Weather data is unavailable, so {name} is recommended as the fastest option "
-            f"({format_duration(mine)} vs {format_duration(theirs)} on {other})."
-        )
-    return _explain_win(decisive, name, other, mine, theirs)
-
-
-def _explain_win(decisive: Criterion, name: str, other: str, mine: float, theirs: float) -> str:
-    """One sentence on why ``name`` beat ``other`` on the ``decisive`` criterion."""
+    mine, theirs = best.values[decisive], rival.values[decisive]
     if decisive is Criterion.TRAVEL_TIME:
-        return (
-            f"Weather risk is equivalent, so the faster route wins: {name} "
-            f"({format_duration(mine)} vs {format_duration(theirs)} on {other})."
+        reason = (
+            "Weather data is unavailable, so the fastest route is recommended"
+            if not weather_aware
+            else "Weather risk is equivalent, so the faster route wins"
         )
+        return (
+            f"{reason}: {name} ({format_duration(mine)} vs {format_duration(theirs)} on {other})."
+        )
+
     if decisive is Criterion.AVERAGE_RISK:
+        values = f"{mine:.2f} vs {theirs:.2f}"
+    else:
+        mine_mi, theirs_mi = format_mile_pair(mine, theirs)
+        values = f"{mine_mi} mi vs {theirs_mi} mi"
+    phrase = _COMPARATIVE_PHRASES[decisive]
+    extra_s = best.values[Criterion.TRAVEL_TIME] - rival.values[Criterion.TRAVEL_TIME]
+    if TRAVEL_TIME.quantize(extra_s) > 0:
         return (
-            f"Severe and High exposure is equal, and {name} has the lower average risk "
-            f"({mine:.2f} vs {theirs:.2f} on {other})."
+            f"{name} has {phrase} than the faster {other} ({values}), "
+            f"for {format_duration(extra_s)} more travel time."
         )
-    mine_mi, theirs_mi = format_mile_pair(mine, theirs)
-    if decisive is Criterion.NO_TRAVEL_MILES and mine == 0.0:
-        return (
-            f"{name} avoids No-Travel conditions entirely ({other} crosses {theirs_mi} mi of them)."
-        )
-    if decisive is Criterion.NO_TRAVEL_MILES:
-        return (
-            f"Every route crosses No-Travel conditions; {name} has the fewest "
-            f"({mine_mi} mi vs {theirs_mi} mi on {other})."
-        )
-    level = "Severe" if decisive is Criterion.SEVERE_MILES else "High"
-    return f"{name} has the fewest {level}-risk miles ({mine_mi} mi vs {theirs_mi} mi on {other})."
+    if TRAVEL_TIME.quantize(extra_s) < 0:
+        return f"{name} has {phrase} than {other} ({values}) and is also faster."
+    return f"{name} has {phrase} than {other} ({values}) for the same travel time."
 
 
 def format_mile_pair(first: float, second: float) -> tuple[str, str]:
