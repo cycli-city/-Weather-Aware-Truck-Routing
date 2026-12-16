@@ -1,0 +1,43 @@
+.app {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  height: 100dvh;
+}
+
+.sidebar {
+  min-height: 0;
+}
+
+.main {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.crash {
+  display: grid;
+  gap: 12px;
+  place-content: center;
+  height: 100dvh;
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .app {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto;
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  /* Map on top, then the forecast bar below it (not over it), then the sidebar. */
+  .main {
+    display: grid;
+    grid-row: 1;
+    grid-template-rows: 55dvh auto;
+  }
+
+  .sidebar {
+    grid-row: 2;
+  }
+}

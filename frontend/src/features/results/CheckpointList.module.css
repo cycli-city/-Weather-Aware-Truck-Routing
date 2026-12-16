@@ -1,0 +1,91 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  border-radius: var(--radius-md);
+  transition: background-color 100ms var(--ease-out);
+}
+
+.hovered {
+  background: var(--c-surface-muted);
+}
+
+.active {
+  background: var(--c-brand-soft);
+}
+
+.button {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  text-align: left;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.place {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mile {
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.road {
+  overflow: hidden;
+  color: var(--c-text-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.eta {
+  color: var(--c-text-muted);
+  font-size: 12px;
+}
+
+.offset {
+  color: var(--c-text-subtle);
+}
+
+.conditions {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
+  row-gap: 2px;
+  color: var(--c-text-subtle);
+  font-size: 12px;
+}
+
+.stop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0;
+  padding: 7px 10px;
+  border: 1px dashed var(--c-border-strong);
+  border-radius: var(--radius-md);
+  color: var(--c-text-muted);
+  background: var(--c-surface-muted);
+  font-size: 12px;
+}

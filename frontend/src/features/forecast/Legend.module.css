@@ -1,0 +1,63 @@
+.levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11px;
+  color: var(--c-text-muted);
+}
+
+.level {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.scale {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--c-text-muted);
+}
+
+.name {
+  flex: none;
+  font-weight: 600;
+}
+
+.gradient {
+  position: relative;
+  flex: 1;
+  max-width: 360px;
+  height: 10px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 1px rgb(15 26 42 / 0.08);
+}
+
+.threshold {
+  position: absolute;
+  top: 12px;
+  translate: -50% 0;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.threshold::before {
+  content: "";
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  width: 1px;
+  height: 12px;
+  background: rgb(15 26 42 / 0.35);
+}

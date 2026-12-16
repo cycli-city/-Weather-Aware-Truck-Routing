@@ -1,0 +1,63 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--soft);
+}
+
+.md {
+  padding: 3px 10px 3px 8px;
+  font-size: 12px;
+}
+
+.sm {
+  padding: 1px 8px 1px 6px;
+  font-size: 11px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+
+.badge[data-level="low"] {
+  --ink: var(--risk-low-ink);
+  --soft: var(--risk-low-soft);
+  --dot: var(--risk-low);
+}
+
+.badge[data-level="moderate"] {
+  --ink: var(--risk-moderate-ink);
+  --soft: var(--risk-moderate-soft);
+  --dot: var(--risk-moderate);
+}
+
+.badge[data-level="high"] {
+  --ink: var(--risk-high-ink);
+  --soft: var(--risk-high-soft);
+  --dot: var(--risk-high);
+}
+
+.badge[data-level="severe"] {
+  --ink: var(--risk-severe-ink);
+  --soft: var(--risk-severe-soft);
+  --dot: var(--risk-severe);
+}
+
+.badge[data-level="no_travel"] {
+  --ink: var(--risk-no_travel-ink);
+  --soft: var(--risk-no_travel-soft);
+  --dot: var(--risk-no_travel);
+}
+
+.badge[data-level="unknown"] {
+  --ink: var(--c-text-muted);
+  --soft: var(--c-surface-sunken);
+  --dot: #94a3b8;
+}

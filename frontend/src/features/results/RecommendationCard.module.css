@@ -1,0 +1,32 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  color: #fff;
+  background: linear-gradient(135deg, var(--c-brand) 0%, #0f6b85 100%);
+  box-shadow: var(--shadow-md);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.title {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.label {
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+.rationale {
+  font-size: 13px;
+  line-height: 1.5;
+  opacity: 0.95;
+}

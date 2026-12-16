@@ -1,0 +1,89 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.intro,
+.note {
+  color: var(--c-text-subtle);
+  font-size: 12px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+
+.table th,
+.table td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--c-border);
+  text-align: right;
+}
+
+.table thead th {
+  color: var(--c-text-subtle);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.table thead th:first-child,
+.criterion {
+  text-align: left;
+}
+
+.routeHead {
+  width: 64px;
+}
+
+.winner {
+  color: var(--c-brand) !important;
+}
+
+.criterion {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.rank {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-right: 8px;
+  border-radius: 50%;
+  color: var(--c-text-muted);
+  background: var(--c-surface-sunken);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.tag {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  color: var(--c-brand-strong);
+  background: var(--c-brand-soft);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.decisive th,
+.decisive td {
+  background: color-mix(in srgb, var(--c-brand-soft) 60%, transparent);
+}
+
+.best {
+  color: var(--risk-low-ink);
+  font-weight: 700;
+}
+
+.winnerCell {
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--c-brand) 35%, transparent);
+}
