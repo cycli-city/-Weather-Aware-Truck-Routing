@@ -84,7 +84,9 @@ function ForecastControls({ plan }: { plan: PlanResponse }) {
               <Spinner size={12} /> Loading weather along the corridor…
             </>
           ) : heatmap.isError ? (
-            <span className={styles.error}>Heatmap unavailable: {heatmap.error.message}</span>
+            <span className={styles.error} role="status">
+              Weather heatmap unavailable. {heatmap.error.message}
+            </span>
           ) : null}
         </div>
         <div className={styles.modes}>

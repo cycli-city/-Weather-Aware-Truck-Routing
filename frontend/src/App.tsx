@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
+import { retryTransientOnce } from "./api/retry";
 import { ForecastBar } from "./features/forecast/ForecastBar";
 import { HeatmapController } from "./features/heatmap/HeatmapController";
 import { Sidebar } from "./features/layout/Sidebar";
@@ -12,7 +13,7 @@ import styles from "./App.module.css";
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { refetchOnWindowFocus: false, retry: 1 },
+    queries: { refetchOnWindowFocus: false, retry: retryTransientOnce },
     mutations: { retry: 0 },
   },
 });

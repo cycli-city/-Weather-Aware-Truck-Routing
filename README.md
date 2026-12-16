@@ -238,7 +238,7 @@ environment variables, all of them documented in [.env.example](.env.example).
 
 ```bash
 make lint    # ruff, mypy --strict, Prettier, ESLint (type-aware + a11y), tsc
-make test    # pytest (334 tests, 96% branch coverage) and Vitest (96 tests)
+make test    # pytest (337 tests, 96% branch coverage) and Vitest (106 tests)
 make e2e     # Playwright: 8 scenarios against the production build
 ```
 
@@ -248,7 +248,8 @@ make e2e     # Playwright: 8 scenarios against the production build
   the full rule evaluation, that checkpoint stretches tile the route, and that
   the HOS schedule and corridor closing are well behaved.
 - **Providers.** Parsers are tested against recorded responses. The HTTP
-  client is tested for timeouts, retries and the 429 policy.
+  client is tested for timeouts, retries and the 429 policy. Upstream failures
+  reach users as plain-language messages that name the affected service.
 - **API.** Every endpoint, error and throttle is tested, and every response is
   validated against the OpenAPI schema.
 - **Frontend.** Pure modules (formatting, motion along a route, heatmap
