@@ -134,23 +134,27 @@ class RulesView(APIView):
         responses={200: RulesSerializer},
     )
     def get(self, _request: Request) -> Response:
-        ruleset = SPEC_RULESET
-        rules: dict[str, Any] = {
-            "levels": [
-                {"id": level.slug, "label": level.label, "score": int(level)} for level in RiskLevel
-            ],
-            "hazards": [ruleset.wind, ruleset.rain, ruleset.snow],
-            "load_rules": ruleset.load_rules,
-            "ranking_criteria": [spec.label for spec in WEATHER_AWARE_CRITERIA],
-            "wind_metric": "Sustained wind speed at 10 m (gusts are shown for context).",
-        }
-        return Response(RulesSerializer(rules).data)
+        return Response(RulesSerializer(rules_payload()).data)
 
 
 class HealthView(APIView):
     @extend_schema(summary="Liveness check", responses={200: HealthSerializer})
     def get(self, _request: Request) -> Response:
         return Response({"status": "ok", "version": API_VERSION})
+
+
+def rules_payload() -> dict[str, Any]:
+    """The rule set in effect, shaped for :class:`RulesSerializer`."""
+    ruleset = SPEC_RULESET
+    return {
+        "levels": [
+            {"id": level.slug, "label": level.label, "score": int(level)} for level in RiskLevel
+        ],
+        "hazards": [ruleset.wind, ruleset.rain, ruleset.snow],
+        "load_rules": ruleset.load_rules,
+        "ranking_criteria": [spec.label for spec in WEATHER_AWARE_CRITERIA],
+        "wind_metric": "Sustained wind speed at 10 m (gusts are shown for context).",
+    }
 
 
 def _resolve(location: dict[str, Any], field: str, geocoding: GeocodingService) -> Waypoint:

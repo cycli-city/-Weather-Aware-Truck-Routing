@@ -177,6 +177,9 @@ SPECTACULAR_SETTINGS = {
         "StopKindEnum": "planner.api.serializers.STOP_KIND_CHOICES",
         "CriterionEnum": "planner.api.serializers.CRITERION_CHOICES",
         "NoticeSeverityEnum": "planner.api.serializers.NOTICE_SEVERITY_CHOICES",
+        "NoticeCodeEnum": "planner.api.serializers.NOTICE_CODE_CHOICES",
+        "RoutingEngineEnum": "planner.api.serializers.ENGINE_CHOICES",
+        "VehicleProfileEnum": "planner.api.serializers.VEHICLE_PROFILE_CHOICES",
     },
 }
 

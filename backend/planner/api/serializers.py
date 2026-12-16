@@ -23,16 +23,20 @@ from planner.domain.geo import Path
 from planner.domain.hos import StopKind
 from planner.domain.recommendation import Criterion, CriterionSpec, Recommendation
 from planner.domain.risk import Hazard, RiskAssessment, RiskLevel
+from planner.domain.route import RoutingEngine, VehicleProfile
 from planner.domain.units import meters_to_miles
 from planner.domain.weather_codes import describe_weather_code
 from planner.services.corridor import CHANNELS, MISSING_BYTE, CorridorForecast
-from planner.services.notices import NoticeSeverity
+from planner.services.notices import NoticeCode, NoticeSeverity
 from planner.services.trip_planner import TripPlan
 
 RISK_LEVEL_CHOICES: Final = [(level.slug, level.label) for level in RiskLevel]
 HAZARD_CHOICES: Final = [(hazard.value, hazard.value.title()) for hazard in Hazard]
 STOP_KIND_CHOICES: Final = [(kind.value, kind.value.title()) for kind in StopKind]
 CRITERION_CHOICES: Final = [(criterion.value, criterion.value) for criterion in Criterion]
+ENGINE_CHOICES: Final = [(engine.value, engine.value) for engine in RoutingEngine]
+VEHICLE_PROFILE_CHOICES: Final = [(profile.value, profile.value) for profile in VehicleProfile]
+NOTICE_CODE_CHOICES: Final = [(code.value, code.value) for code in NoticeCode]
 NOTICE_SEVERITY_CHOICES: Final = [(severity.value, severity.value) for severity in NoticeSeverity]
 CHECKPOINT_INTERVALS_MI: Final = (10, 25, 50)
 MAX_LOAD_LB: Final = 80_000
@@ -306,8 +310,10 @@ class PathSerializer(Serializer):
 class RouteSerializer(Serializer):
     id = serializers.CharField(source="route_id")
     label = serializers.CharField()  # type: ignore[assignment]
-    engine = serializers.CharField(source="route.engine")
-    vehicle_profile = serializers.CharField(source="route.profile")
+    engine = serializers.ChoiceField(source="route.engine", choices=ENGINE_CHOICES)
+    vehicle_profile = serializers.ChoiceField(
+        source="route.profile", choices=VEHICLE_PROFILE_CHOICES
+    )
     distance_mi = MilesField(source="route.distance_m")
     drive_time_s = RoundedIntegerField(source="route.drive_s")
     travel_time_s = RoundedIntegerField(source="travel_s")
@@ -345,7 +351,12 @@ class CriterionRowSerializer(Serializer):
 class RecommendationSerializer(Serializer):
     route_id = serializers.CharField()
     ranking = serializers.ListField(child=serializers.CharField())
-    decisive_criterion = serializers.CharField(source="decisive", allow_null=True)
+    compared_with = serializers.CharField(
+        allow_null=True, help_text="The route the rationale contrasts the recommendation with."
+    )
+    decisive_criterion = serializers.ChoiceField(
+        source="decisive", choices=CRITERION_CHOICES, allow_null=True
+    )
     rationale = serializers.CharField()
     weather_aware = serializers.BooleanField()
     criteria = serializers.SerializerMethodField()
@@ -369,7 +380,7 @@ def _criterion_row(spec: CriterionSpec, recommendation: Recommendation) -> dict[
 
 
 class NoticeSerializer(Serializer):
-    code = serializers.CharField()
+    code = serializers.ChoiceField(choices=NOTICE_CODE_CHOICES)
     severity = serializers.ChoiceField(choices=NOTICE_SEVERITY_CHOICES)
     message = serializers.CharField()
 
