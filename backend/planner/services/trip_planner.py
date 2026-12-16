@@ -33,7 +33,7 @@ from planner.services.forecasts import (
     floor_to_hour,
     snap_to_lattice,
 )
-from planner.services.notices import Notice, NoticeCode, NoticeSeverity
+from planner.services.notices import Notice, NoticeCode, NoticeSeverity, retry_hint
 from planner.services.route_finder import RouteFinder
 
 logger = logging.getLogger(__name__)
@@ -219,14 +219,13 @@ class TripPlanner:
             )
         except _WEATHER_FAILURES as exc:
             logger.warning("Weather unavailable: %s", exc)
-            retry = getattr(exc, "retry_after_s", None)
-            hint = f" Try again in about {round(retry)} s." if retry else " Try again shortly."
+            retry_after_s = exc.retry_after_s if isinstance(exc, UpstreamRateLimitedError) else None
             notices.append(
                 Notice(
                     NoticeCode.WEATHER_UNAVAILABLE,
                     NoticeSeverity.WARNING,
                     "Weather forecasts could not be retrieved, so routes are ranked by travel "
-                    f"time only.{hint}",
+                    f"time only. {retry_hint(retry_after_s)}",
                 )
             )
             return None
