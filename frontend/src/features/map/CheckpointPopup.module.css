@@ -1,0 +1,65 @@
+.popup :global(.maplibregl-popup-content) {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  font-family: var(--font-sans);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 220px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.title {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.road {
+  color: var(--c-text-muted);
+  font-weight: 500;
+}
+
+.eta {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--c-text-subtle);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 12px;
+  row-gap: 2px;
+  margin: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.grid dt {
+  color: var(--c-text-subtle);
+}
+
+.grid dd {
+  margin: 0;
+}
+
+.note {
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--risk-severe-ink);
+  background: var(--risk-severe-soft);
+  font-size: 11px;
+}

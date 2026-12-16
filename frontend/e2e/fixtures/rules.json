@@ -1,0 +1,137 @@
+{
+ "levels": [
+  {
+   "id": "low",
+   "label": "Low",
+   "score": 0
+  },
+  {
+   "id": "moderate",
+   "label": "Moderate",
+   "score": 1
+  },
+  {
+   "id": "high",
+   "label": "High",
+   "score": 2
+  },
+  {
+   "id": "severe",
+   "label": "Severe",
+   "score": 3
+  },
+  {
+   "id": "no_travel",
+   "label": "No Travel",
+   "score": 4
+  }
+ ],
+ "hazards": [
+  {
+   "hazard": "wind",
+   "unit": "mph",
+   "thresholds": [
+    {
+     "level": "moderate",
+     "value": 25.0,
+     "inclusive": true
+    },
+    {
+     "level": "high",
+     "value": 35.0,
+     "inclusive": true
+    },
+    {
+     "level": "severe",
+     "value": 45.0,
+     "inclusive": true
+    },
+    {
+     "level": "no_travel",
+     "value": 55.0,
+     "inclusive": true
+    }
+   ]
+  },
+  {
+   "hazard": "rain",
+   "unit": "in/hr",
+   "thresholds": [
+    {
+     "level": "moderate",
+     "value": 0.1,
+     "inclusive": true
+    },
+    {
+     "level": "high",
+     "value": 0.25,
+     "inclusive": false
+    },
+    {
+     "level": "severe",
+     "value": 0.5,
+     "inclusive": false
+    },
+    {
+     "level": "no_travel",
+     "value": 1.0,
+     "inclusive": false
+    }
+   ]
+  },
+  {
+   "hazard": "snow",
+   "unit": "in/hr",
+   "thresholds": [
+    {
+     "level": "moderate",
+     "value": 0.5,
+     "inclusive": true
+    },
+    {
+     "level": "high",
+     "value": 1.0,
+     "inclusive": false
+    },
+    {
+     "level": "severe",
+     "value": 2.0,
+     "inclusive": false
+    },
+    {
+     "level": "no_travel",
+     "value": 3.0,
+     "inclusive": false
+    }
+   ]
+  }
+ ],
+ "load_rules": [
+  {
+   "min_wind_mph": 55.0,
+   "max_wind_mph": null,
+   "min_load_lb": null,
+   "level": "no_travel"
+  },
+  {
+   "min_wind_mph": 45.0,
+   "max_wind_mph": 55.0,
+   "min_load_lb": 30000.0,
+   "level": "no_travel"
+  },
+  {
+   "min_wind_mph": 35.0,
+   "max_wind_mph": 45.0,
+   "min_load_lb": 40000.0,
+   "level": "severe"
+  }
+ ],
+ "ranking_criteria": [
+  "No-Travel miles",
+  "Severe miles",
+  "High miles",
+  "Average risk",
+  "Travel time"
+ ],
+ "wind_metric": "Sustained wind speed at 10 m (gusts are shown for context)."
+}

@@ -2,3 +2,8 @@
 
 # Recorded upstream API responses used as test fixtures.
 backend/planner/tests/fixtures/*.json linguist-generated=true -diff
+frontend/e2e/fixtures/*.json linguist-generated=true -diff
+
+# Generated from code; regenerate rather than edit (see README).
+backend/openapi.yaml linguist-generated=true
+frontend/src/api/schema.gen.ts linguist-generated=true

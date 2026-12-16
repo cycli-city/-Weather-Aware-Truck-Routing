@@ -1,0 +1,89 @@
+.origin {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--c-brand);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.15),
+    var(--shadow-md);
+}
+
+.destination {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  rotate: -45deg;
+  color: #fff;
+  background: var(--c-text);
+  box-shadow: var(--shadow-md);
+}
+
+.destination svg {
+  rotate: 45deg;
+}
+
+.stop {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  color: #fff;
+  background: #475569;
+  box-shadow: var(--shadow-sm);
+}
+
+.truck {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 6px;
+  border: 2px solid #fff;
+  border-radius: var(--radius-pill);
+  color: #fff;
+  background: #5b6b80;
+  box-shadow: var(--shadow-md);
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.85;
+  transition: opacity 150ms var(--ease-out);
+}
+
+.selectedTruck {
+  padding: 4px 8px;
+  background: var(--c-brand);
+  font-size: 12px;
+  opacity: 1;
+}
+
+.truckLabel {
+  line-height: 1;
+}
+
+/* State classes are toggled on the marker root through MapLibre's Marker API. */
+.driving .truck {
+  box-shadow:
+    var(--shadow-md),
+    0 0 0 3px rgb(11 82 104 / 0.18);
+}
+
+.selectedMarker {
+  z-index: 3; /* the selected route's truck stays on top */
+}
+
+.stopped .truck {
+  background: #334155;
+  outline: 2px dashed rgb(255 255 255 / 0.85);
+  outline-offset: 1px;
+}
+
+.waiting .truck,
+.arrived .truck {
+  opacity: 0.55;
+}

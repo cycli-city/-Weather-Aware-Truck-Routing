@@ -1,0 +1,122 @@
+/* Design tokens and base styles. Component styles live in CSS modules. */
+
+:root {
+  color-scheme: light;
+  --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --c-app: #edf1f5;
+  --c-surface: #ffffff;
+  --c-surface-muted: #f6f8fa;
+  --c-surface-sunken: #eef2f6;
+  --c-border: #e2e8ef;
+  --c-border-strong: #cbd5e1;
+  --c-text: #0f1a2a;
+  --c-text-muted: #475569;
+  --c-text-subtle: #57677c; /* ≥ 4.5:1 (WCAG AA) on every surface and border tone */
+  --c-brand: #0b5268;
+  --c-brand-strong: #083f50;
+  --c-brand-soft: #e3f0f4;
+  --c-focus: #2563eb;
+  --c-danger: #b42318;
+  --c-danger-soft: #fdecea;
+  --c-warning: #7a5600;
+  --c-warning-soft: #fff5d6;
+  --c-info: #0b5268;
+  --c-info-soft: #e3f0f4;
+  --c-route: #5b6b80;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  --shadow-sm: 0 1px 2px rgb(15 26 42 / 0.06), 0 1px 1px rgb(15 26 42 / 0.04);
+  --shadow-md: 0 4px 14px rgb(15 26 42 / 0.08), 0 2px 4px rgb(15 26 42 / 0.05);
+  --shadow-lg: 0 16px 40px rgb(15 26 42 / 0.16), 0 4px 10px rgb(15 26 42 / 0.06);
+
+  --sidebar-width: 432px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--c-text);
+  background: var(--c-app);
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "cv11", "ss01";
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* MapLibre controls, restyled to match the app. */
+.maplibregl-ctrl-group {
+  border-radius: var(--radius-md) !important;
+  box-shadow: var(--shadow-md) !important;
+}
+
+.maplibregl-ctrl-attrib {
+  font-size: 11px;
+}

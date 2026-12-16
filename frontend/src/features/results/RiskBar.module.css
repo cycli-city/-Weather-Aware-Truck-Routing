@@ -1,0 +1,13 @@
+.bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--c-surface-sunken);
+}
+
+.segment {
+  flex-basis: 0;
+  min-width: 3px;
+}
