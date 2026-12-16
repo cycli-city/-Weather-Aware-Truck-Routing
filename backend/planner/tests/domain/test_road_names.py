@@ -16,6 +16,7 @@ from planner.domain.road_names import is_numbered_route, normalize_road_name, ro
         ("I-25 North", "I-25"),
         ("US 36", "US-36"),
         ("TX 71 Business", "TX-71"),
+        ("TX 71 Toll", "TX-71"),
         ("US 101; US 99 Hist", "US-101"),
         ("  Eisenhower   Expressway ", "Eisenhower Expressway"),
         ("Martin Luther King Jr Freeway", "Martin Luther King Jr Freeway"),

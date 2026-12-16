@@ -30,7 +30,3 @@ def pounds_to_metric_tons(pounds: float) -> float:
 
 def mph_to_meters_per_second(mph: float) -> float:
     return mph * METERS_PER_SECOND_PER_MPH
-
-
-def fahrenheit_from_celsius(celsius: float) -> float:
-    return celsius * 9.0 / 5.0 + 32.0

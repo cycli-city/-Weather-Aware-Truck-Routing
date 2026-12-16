@@ -9,7 +9,7 @@ from collections.abc import Mapping, Sequence
 _NUMBERED_ROUTE = re.compile(
     r"^(?P<network>I|US|SR|[A-Z]{2})[\s-]+(?P<number>\d{1,4}[A-Z]?)"
     r"(?:\s+(?:North|South|East|West|N|S|E|W|Business|Bus|Express|Expr|Alt|Alternate"
-    r"|Bypass|Spur|Loop|Truck|TEXpress))*$"
+    r"|Bypass|Spur|Loop|Truck|Toll|TEXpress))*$"
 )
 _NUMBERED_ROUTE_WEIGHT = 1.0
 _STREET_NAME_WEIGHT = 0.5
