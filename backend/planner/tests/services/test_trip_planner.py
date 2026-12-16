@@ -134,7 +134,7 @@ def test_weather_outage_degrades_to_time_ranking_with_a_notice() -> None:
     assert not plan.recommendation.weather_aware
     assert plan.weather is None
     notice = next(n for n in plan.notices if n.code is NoticeCode.WEATHER_UNAVAILABLE)
-    assert "42 s" in notice.message
+    assert notice.message.endswith("Try again in a minute.")
 
 
 def test_every_route_in_no_travel_conditions_raises_a_warning() -> None:

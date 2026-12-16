@@ -1,11 +1,18 @@
 """Shared HTTP client for upstream APIs: pooling, timeouts, retries, timing logs.
 
-Retry policy: transport failures and 502/503/504 are retried with jittered
-exponential backoff, because they are usually transient. Rate limiting (429) is
-never retried here: hammering a service that asked us to slow down would only
-extend the lock-out, so the error goes straight to the caller, which can
-degrade gracefully. Every request issued through this client is idempotent
-(routing, forecast and geocoding queries), which is what makes retries safe.
+Retry policy, per request:
+
+* Transport failures and 502/503/504 are retried with jittered exponential
+  backoff (``max_retries`` times), because they are usually transient.
+* A 429 is retried exactly once, after a short pause. Free public tiers are
+  served by several nodes whose quota counters disagree for a shared egress IP
+  (observed with Open-Meteo: one of three simultaneous requests refused as
+  "daily limit exceeded" while the others succeeded), so one polite second
+  attempt usually succeeds. Persistent limiting then surfaces to the caller as
+  ``UpstreamRateLimitedError``, which degrades gracefully.
+
+Every request issued through this client is idempotent (routing, forecast and
+geocoding queries), which is what makes retries safe.
 """
 
 from __future__ import annotations
@@ -38,6 +45,7 @@ class HttpClient:
         timeout_s: float,
         max_retries: int = 1,
         backoff_s: float = 0.4,
+        rate_limit_pause_s: float = 1.0,
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
@@ -49,6 +57,7 @@ class HttpClient:
         )
         self._max_retries = max_retries
         self._backoff_s = backoff_s
+        self._rate_limit_pause_s = rate_limit_pause_s
         self._sleep = sleep
 
     def close(self) -> None:
@@ -70,22 +79,39 @@ class HttpClient:
         return self._request("POST", url, provider=provider, json=json, data=form)
 
     def _request(self, method: str, url: str, *, provider: str, **kwargs: Any) -> httpx.Response:
-        failure = "no attempt made"
-        for attempt in range(self._max_retries + 1):
-            if attempt:
-                # Jitter de-synchronizes concurrent retries; not security-relevant.
-                jitter = random.uniform(0.5, 1.5)  # noqa: S311
-                self._sleep(self._backoff_s * 2 ** (attempt - 1) * jitter)
+        transient_failures = 0
+        rate_limited = False
+        attempt = 0
+        while True:
             outcome = self._attempt(method, url, provider=provider, attempt=attempt, **kwargs)
-            if isinstance(outcome, httpx.Response):
+            attempt += 1
+            if isinstance(outcome, str):  # transient failure
+                transient_failures += 1
+                if transient_failures > self._max_retries:
+                    raise UpstreamUnavailableError(
+                        f"{provider} is unavailable ({outcome}).", provider=provider
+                    )
+                self._pause(self._backoff_s * 2 ** (transient_failures - 1))
+            elif outcome.status_code == 429 and not rate_limited:
+                rate_limited = True
+                self._pause(self._rate_limit_pause_s)
+            elif outcome.status_code == 429:
+                raise UpstreamRateLimitedError(
+                    f"{provider} is rate limiting requests.",
+                    provider=provider,
+                    retry_after_s=_retry_after_s(outcome),
+                )
+            else:
                 return outcome
-            failure = outcome
-        raise UpstreamUnavailableError(f"{provider} is unavailable ({failure}).", provider=provider)
+
+    def _pause(self, seconds: float) -> None:
+        # Jitter de-synchronizes concurrent retries; not security-relevant.
+        self._sleep(seconds * random.uniform(0.5, 1.5))  # noqa: S311
 
     def _attempt(
         self, method: str, url: str, *, provider: str, attempt: int, **kwargs: Any
     ) -> httpx.Response | str:
-        """Send once: the final response, or a description of a retryable failure."""
+        """Send once: a response, or a description of a transient (retryable) failure."""
         started = time.perf_counter()
         try:
             response = self._client.request(method, url, **kwargs)
@@ -97,13 +123,6 @@ class HttpClient:
         self._log(
             provider, method, url, outcome=response.status_code, started=started, attempt=attempt
         )
-
-        if response.status_code == 429:
-            raise UpstreamRateLimitedError(
-                f"{provider} rate limit reached.",
-                provider=provider,
-                retry_after_s=_retry_after_s(response),
-            )
         if response.status_code in _RETRYABLE_STATUS:
             return f"HTTP {response.status_code}"
         if response.status_code >= 500:

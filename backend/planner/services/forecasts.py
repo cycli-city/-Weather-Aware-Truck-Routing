@@ -28,7 +28,7 @@ from planner.services.concurrency import map_concurrently
 logger = logging.getLogger(__name__)
 
 LATTICE_LADDER_DEG: Final = (0.01, 0.02, 0.05, 0.1, 0.15, 0.2, 0.25, 0.5)
-_MAX_CONCURRENT_BATCHES: Final = 3
+_MAX_CONCURRENT_BATCHES: Final = 2  # gentle bursts: free tiers throttle spikes
 
 
 class ForecastProvider(Protocol):

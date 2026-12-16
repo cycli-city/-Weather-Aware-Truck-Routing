@@ -25,3 +25,12 @@ class Notice:
     code: NoticeCode
     severity: NoticeSeverity
     message: str
+
+
+def retry_hint(retry_after_s: float | None) -> str:
+    """A human sentence for "when to try again", from a provider's retry delay."""
+    if retry_after_s is None or retry_after_s <= 90:
+        return "Try again in a minute."
+    if retry_after_s <= 3600:
+        return f"Try again in about {round(retry_after_s / 60)} minutes."
+    return "The provider's quota is exhausted for now; try again later."

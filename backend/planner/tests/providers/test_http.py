@@ -59,7 +59,19 @@ def test_transport_failures_are_retried_and_reported() -> None:
         make_client(handler).get(URL, provider="test")
 
 
-def test_rate_limit_is_not_retried_and_carries_retry_after() -> None:
+def test_rate_limit_is_retried_once_after_a_pause() -> None:
+    statuses = iter([429, 200])
+    pauses: list[float] = []
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(next(statuses), json={})
+
+    client = make_client(handler, sleep=pauses.append)
+    assert client.get(URL, provider="test").status_code == 200
+    assert len(pauses) == 1
+
+
+def test_persistent_rate_limit_is_raised_with_retry_after() -> None:
     calls = 0
 
     def handler(_: httpx.Request) -> httpx.Response:
@@ -70,7 +82,7 @@ def test_rate_limit_is_not_retried_and_carries_retry_after() -> None:
     with pytest.raises(UpstreamRateLimitedError) as caught:
         make_client(handler).get(URL, provider="test")
     assert caught.value.retry_after_s == 42.0
-    assert calls == 1
+    assert calls == 2
 
 
 def test_non_retryable_server_error() -> None:
