@@ -26,7 +26,7 @@ from planner.domain.risk import Hazard, RiskAssessment, RiskLevel
 from planner.domain.route import RoutingEngine, VehicleProfile
 from planner.domain.units import meters_to_miles
 from planner.domain.weather_codes import describe_weather_code
-from planner.services.corridor import CHANNELS, MISSING_BYTE, CorridorForecast
+from planner.services.corridor import MISSING_BYTE, CorridorForecast
 from planner.services.notices import NoticeCode, NoticeSeverity
 from planner.services.trip_planner import TripPlan
 
@@ -420,9 +420,20 @@ class GridSerializer(Serializer):
 
 
 class ChannelSerializer(Serializer):
-    name = serializers.CharField()
-    unit = serializers.CharField()
-    scale = serializers.FloatField(help_text="Physical value = byte × scale.")
+    name = serializers.CharField(source="channel.name")
+    unit = serializers.CharField(source="channel.unit")
+    scale = serializers.FloatField(
+        source="channel.scale", help_text="Physical value = byte × scale."
+    )
+    risk_levels = serializers.ListField(
+        child=serializers.IntegerField(min_value=0, max_value=4),
+        min_length=255,
+        max_length=255,
+        help_text=(
+            "Risk level (0 = Low … 4 = No Travel) of each byte value 0–254 on its own, at the "
+            "requested load. A cell's overall level is the maximum over its channels."
+        ),
+    )
 
 
 class CorridorForecastSerializer(Serializer):
@@ -433,7 +444,7 @@ class CorridorForecastSerializer(Serializer):
     cells = serializers.SerializerMethodField(
         help_text="Base64 little-endian uint32 row-major indices of corridor cells in the grid."
     )
-    channels = serializers.SerializerMethodField()
+    channels = ChannelSerializer(many=True)
     frames = serializers.SerializerMethodField(
         help_text="Base64 uint8 array shaped [frame][cell][channel]."
     )
@@ -448,10 +459,6 @@ class CorridorForecastSerializer(Serializer):
     @extend_schema_field(OpenApiTypes.STR)
     def get_cells(self, forecast: CorridorForecast) -> str:
         return base64.b64encode(forecast.grid.active.astype("<u4").tobytes()).decode("ascii")
-
-    @extend_schema_field(ChannelSerializer(many=True))
-    def get_channels(self, _forecast: CorridorForecast) -> Any:
-        return ChannelSerializer(CHANNELS, many=True).data
 
     @extend_schema_field(OpenApiTypes.STR)
     def get_frames(self, forecast: CorridorForecast) -> str:

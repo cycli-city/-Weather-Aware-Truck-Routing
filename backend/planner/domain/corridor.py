@@ -10,6 +10,10 @@ Cells belong to a *global* lattice (cell ``i`` spans ``[i·s, (i+1)·s)``), so
 nearby or repeated trips produce identical cell centres and reuse cached
 forecasts. The resolution adapts to the corridor's size so that the number of
 cells (each one a weather-API call) stays within a budget.
+
+Alternative routes often run a few cells apart. A morphological closing fills
+the narrow strips between their corridors, which would otherwise be unsampled
+holes in the middle of the heatmap; wider separations stay separate.
 """
 
 from __future__ import annotations
@@ -92,7 +96,9 @@ def build_corridor_grid(paths: Sequence[Path], *, radius_m: float, max_cells: in
 
     Picks the finest resolution on :data:`RESOLUTION_LADDER_DEG` that fits the
     budget, starting from an area-based estimate so usually only one or two
-    candidate resolutions are evaluated.
+    candidate resolutions are evaluated. Gaps of up to two cells between
+    corridor strands are filled (see :func:`close_narrow_gaps`), so every active
+    cell lies within ``radius_m`` of a path or next to a cell that does.
     """
     if not paths:
         raise ValueError("At least one path is required.")
@@ -104,7 +110,7 @@ def build_corridor_grid(paths: Sequence[Path], *, radius_m: float, max_cells: in
     lon = np.concatenate([sample.lon for sample in samples])
 
     for resolution in _candidate_resolutions(paths, lat, radius_m, max_cells):
-        cells = _corridor_cells(lat, lon, radius_m, resolution)
+        cells = close_narrow_gaps(_corridor_cells(lat, lon, radius_m, resolution))
         if len(cells) <= max_cells or resolution == RESOLUTION_LADDER_DEG[-1]:
             return _grid_from_cells(cells, resolution)
     raise AssertionError("unreachable: the coarsest resolution always returns")
@@ -149,6 +155,45 @@ def _corridor_cells(
             zip(column[inside].astype(int).tolist(), row[inside].astype(int).tolist(), strict=True)
         )
     return cells
+
+
+def close_narrow_gaps(cells: set[tuple[int, int]]) -> set[tuple[int, int]]:
+    """Morphological closing with a 3×3 square: fills gaps up to two cells wide.
+
+    Closing (dilate, then erode) only ever adds cells, and only cells enclosed
+    by the set within one cell on every side, such as the strip between two
+    nearly parallel routes or a notch in a corridor's edge.
+    """
+    if not cells:
+        return set()
+    columns = np.fromiter((cell[0] for cell in cells), dtype=np.int64, count=len(cells))
+    rows = np.fromiter((cell[1] for cell in cells), dtype=np.int64, count=len(cells))
+    # A two-cell margin keeps the dilated set off the window border, so the
+    # erosion's out-of-window padding never removes a cell it should keep.
+    x0, y0 = int(columns.min()) - 2, int(rows.min()) - 2
+    occupied = np.zeros((int(rows.max()) - y0 + 3, int(columns.max()) - x0 + 3), dtype=bool)
+    occupied[rows - y0, columns - x0] = True
+
+    closed = _erode(_dilate(occupied))
+    filled_rows, filled_columns = np.nonzero(closed)
+    return set(zip((filled_columns + x0).tolist(), (filled_rows + y0).tolist(), strict=True))
+
+
+def _neighbourhood_views(mask: NDArray[np.bool_], *, pad_value: bool) -> list[NDArray[np.bool_]]:
+    """The mask shifted to each of the nine offsets of a 3×3 neighbourhood."""
+    height, width = mask.shape
+    padded = np.pad(mask, 1, constant_values=pad_value)
+    return [padded[dy : dy + height, dx : dx + width] for dy in range(3) for dx in range(3)]
+
+
+def _dilate(mask: NDArray[np.bool_]) -> NDArray[np.bool_]:
+    result: NDArray[np.bool_] = np.logical_or.reduce(_neighbourhood_views(mask, pad_value=False))
+    return result
+
+
+def _erode(mask: NDArray[np.bool_]) -> NDArray[np.bool_]:
+    result: NDArray[np.bool_] = np.logical_and.reduce(_neighbourhood_views(mask, pad_value=False))
+    return result
 
 
 def _grid_from_cells(cells: set[tuple[int, int]], resolution: float) -> CorridorGrid:

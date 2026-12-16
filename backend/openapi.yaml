@@ -1,0 +1,1148 @@
+openapi: 3.1.0
+info:
+  title: Weather-Aware Truck Routing API
+  version: 1.0.0
+  description: Plans three truck route options, samples the forecast at each checkpoint
+    for the truck's estimated arrival time, classifies weather risk with load-aware
+    rules and recommends the safest route.
+paths:
+  /api/v1/corridor-forecast:
+    post:
+      operationId: v1_corridor_forecast_create
+      description: Hourly frames (start + 0…48 h) of risk level, wind, rain and snow
+        for a grid of cells within the corridor around the given routes, encoded as
+        compact bytes.
+      summary: Weather heatmap along the trip corridor
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CorridorRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CorridorForecast'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Invalid request
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Valid request that cannot be planned
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Rate limited
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Upstream returned an invalid response
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Upstream unavailable or rate limited
+  /api/v1/geocode:
+    get:
+      operationId: v1_geocode_retrieve
+      description: Cities and towns (also ZIP codes or 'lat, lon') in North America.
+      summary: Search places
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 10
+          minimum: 1
+          default: 6
+      - in: query
+        name: q
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+        required: true
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeocodeResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Invalid request
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Valid request that cannot be planned
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Rate limited
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Upstream returned an invalid response
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Upstream unavailable or rate limited
+  /api/v1/health:
+    get:
+      operationId: v1_health_retrieve
+      summary: Liveness check
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+          description: ''
+  /api/v1/plan:
+    post:
+      operationId: v1_plan_create
+      description: Finds up to three route options, samples the forecast at checkpoints
+        every 10, 25 or 50 miles for the truck's estimated arrival time, classifies
+        weather risk with load-aware rules and recommends the best route.
+      summary: Plan a trip
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanRequest'
+            examples:
+              ChicagoToDenver:
+                value:
+                  origin:
+                    query: Chicago, IL
+                  destination:
+                    lat: 39.7392
+                    lon: -104.9903
+                    label: Denver, CO
+                  departure_time: '2026-12-16T15:00:00Z'
+                  load_weight_lb: 42000
+                  checkpoint_interval_mi: 25
+                  hos_breaks: true
+                summary: Chicago to Denver
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Invalid request
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Valid request that cannot be planned
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Rate limited
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Upstream returned an invalid response
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Upstream unavailable or rate limited
+  /api/v1/rules:
+    get:
+      operationId: v1_rules_retrieve
+      description: The risk table, load rules and recommendation priorities in effect.
+      summary: Risk rules
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rules'
+          description: ''
+components:
+  schemas:
+    Channel:
+      type: object
+      properties:
+        name:
+          type: string
+        unit:
+          type: string
+        scale:
+          type: number
+          format: double
+          description: Physical value = byte × scale.
+        risk_levels:
+          type: array
+          items:
+            type: integer
+            maximum: 4
+            minimum: 0
+          description: Risk level (0 = Low … 4 = No Travel) of each byte value 0–254
+            on its own, at the requested load. A cell's overall level is the maximum
+            over its channels.
+          maxItems: 255
+          minItems: 255
+      required:
+      - name
+      - risk_levels
+      - scale
+      - unit
+    Checkpoint:
+      type: object
+      properties:
+        index:
+          type: integer
+        distance_mi:
+          type: number
+          format: double
+          readOnly: true
+        lat:
+          type: number
+          format: double
+          readOnly: true
+        lon:
+          type: number
+          format: double
+          readOnly: true
+        eta:
+          type: string
+          format: date-time
+        elapsed_s:
+          type: integer
+          readOnly: true
+        span_start_mi:
+          type: number
+          format: double
+          readOnly: true
+        span_end_mi:
+          type: number
+          format: double
+          readOnly: true
+        road:
+          type:
+          - string
+          - 'null'
+        weather:
+          oneOf:
+          - $ref: '#/components/schemas/WeatherConditions'
+          - type: 'null'
+        risk:
+          oneOf:
+          - $ref: '#/components/schemas/RiskAssessment'
+          - type: 'null'
+      required:
+      - distance_mi
+      - elapsed_s
+      - eta
+      - index
+      - lat
+      - lon
+      - risk
+      - road
+      - span_end_mi
+      - span_start_mi
+      - weather
+    CheckpointIntervalMiEnum:
+      enum:
+      - 10
+      - 25
+      - 50
+      type: integer
+      description: |-
+        * `10` - 10
+        * `25` - 25
+        * `50` - 50
+    CorridorForecast:
+      type: object
+      properties:
+        start_time:
+          type: string
+          format: date-time
+        step_s:
+          type: integer
+          readOnly: true
+        frame_count:
+          type: integer
+        grid:
+          $ref: '#/components/schemas/Grid'
+        cells:
+          type: string
+          readOnly: true
+          description: Base64 little-endian uint32 row-major indices of corridor cells
+            in the grid.
+        channels:
+          type: array
+          items:
+            $ref: '#/components/schemas/Channel'
+        frames:
+          type: string
+          readOnly: true
+          description: Base64 uint8 array shaped [frame][cell][channel].
+        missing_value:
+          type: integer
+          readOnly: true
+        radius_mi:
+          type: number
+          format: double
+          readOnly: true
+        fetched_locations:
+          type: integer
+      required:
+      - cells
+      - channels
+      - fetched_locations
+      - frame_count
+      - frames
+      - grid
+      - missing_value
+      - radius_mi
+      - start_time
+      - step_s
+    CorridorRequest:
+      type: object
+      properties:
+        routes:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 400000
+          description: Route geometries as polyline6 strings (as returned by the plan
+            endpoint).
+          maxItems: 3
+          minItems: 1
+        start_time:
+          type: string
+          format: date-time
+          description: Frame 0 of the heatmap (usually the departure).
+        load_weight_lb:
+          type: number
+          format: double
+          maximum: 80000
+          minimum: 0.0
+      required:
+      - load_weight_lb
+      - routes
+      - start_time
+    CriterionEnum:
+      enum:
+      - no_travel_miles
+      - severe_miles
+      - high_miles
+      - average_risk
+      - travel_time
+      type: string
+      description: |-
+        * `no_travel_miles` - no_travel_miles
+        * `severe_miles` - severe_miles
+        * `high_miles` - high_miles
+        * `average_risk` - average_risk
+        * `travel_time` - travel_time
+    CriterionRow:
+      type: object
+      properties:
+        key:
+          $ref: '#/components/schemas/CriterionEnum'
+        label:
+          type: string
+        unit:
+          type: string
+        values:
+          type: object
+          additionalProperties:
+            type: number
+            format: double
+        best_route_ids:
+          type: array
+          items:
+            type: string
+      required:
+      - best_route_ids
+      - key
+      - label
+      - unit
+      - values
+    Error:
+      type: object
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorDetail'
+      required:
+      - error
+    ErrorDetail:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details: {}
+      required:
+      - code
+      - message
+    GeocodeResponse:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Place'
+      required:
+      - results
+    Grid:
+      type: object
+      properties:
+        west:
+          type: number
+          format: double
+          readOnly: true
+        south:
+          type: number
+          format: double
+          readOnly: true
+        east:
+          type: number
+          format: double
+          readOnly: true
+        north:
+          type: number
+          format: double
+          readOnly: true
+        columns:
+          type: integer
+        rows:
+          type: integer
+        resolution_deg:
+          type: number
+          format: double
+      required:
+      - columns
+      - east
+      - north
+      - resolution_deg
+      - rows
+      - south
+      - west
+    Hazard:
+      type: object
+      properties:
+        value:
+          type: number
+          format: double
+          readOnly: true
+        level:
+          allOf:
+          - $ref: '#/components/schemas/RiskLevelEnum'
+          readOnly: true
+        table_level:
+          allOf:
+          - $ref: '#/components/schemas/RiskLevelEnum'
+          description: Level from the risk table before load rules.
+          readOnly: true
+        escalated_by_load:
+          type: boolean
+      required:
+      - escalated_by_load
+      - level
+      - table_level
+      - value
+    HazardEnum:
+      enum:
+      - wind
+      - rain
+      - snow
+      type: string
+      description: |-
+        * `wind` - Wind
+        * `rain` - Rain
+        * `snow` - Snow
+    HazardRule:
+      type: object
+      properties:
+        hazard:
+          $ref: '#/components/schemas/HazardEnum'
+        unit:
+          type: string
+        thresholds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Threshold'
+      required:
+      - hazard
+      - thresholds
+      - unit
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+        version:
+          type: string
+      required:
+      - status
+      - version
+    LoadRule:
+      type: object
+      properties:
+        min_wind_mph:
+          type: number
+          format: double
+        max_wind_mph:
+          type:
+          - number
+          - 'null'
+          format: double
+        min_load_lb:
+          type:
+          - number
+          - 'null'
+          format: double
+        level:
+          allOf:
+          - $ref: '#/components/schemas/RiskLevelEnum'
+          readOnly: true
+      required:
+      - level
+      - max_wind_mph
+      - min_load_lb
+      - min_wind_mph
+    LocationRequest:
+      type: object
+      description: Either exact coordinates (with an optional display label) or a
+        place query.
+      properties:
+        lat:
+          type: number
+          format: double
+          maximum: 90.0
+          minimum: -90.0
+        lon:
+          type: number
+          format: double
+          maximum: 180.0
+          minimum: -180.0
+        label:
+          type: string
+          maxLength: 120
+        query:
+          type: string
+          minLength: 1
+          maxLength: 120
+    MilesByLevel:
+      type: object
+      properties:
+        low:
+          type: number
+          format: double
+        moderate:
+          type: number
+          format: double
+        high:
+          type: number
+          format: double
+        severe:
+          type: number
+          format: double
+        no_travel:
+          type: number
+          format: double
+      required:
+      - high
+      - low
+      - moderate
+      - no_travel
+      - severe
+    Notice:
+      type: object
+      properties:
+        code:
+          $ref: '#/components/schemas/NoticeCodeEnum'
+        severity:
+          $ref: '#/components/schemas/NoticeSeverityEnum'
+        message:
+          type: string
+      required:
+      - code
+      - message
+      - severity
+    NoticeCodeEnum:
+      enum:
+      - general_road_network
+      - truck_router_unavailable
+      - fewer_routes
+      - weather_unavailable
+      - partial_weather
+      - no_safe_route
+      type: string
+      description: |-
+        * `general_road_network` - general_road_network
+        * `truck_router_unavailable` - truck_router_unavailable
+        * `fewer_routes` - fewer_routes
+        * `weather_unavailable` - weather_unavailable
+        * `partial_weather` - partial_weather
+        * `no_safe_route` - no_safe_route
+    NoticeSeverityEnum:
+      enum:
+      - info
+      - warning
+      type: string
+      description: |-
+        * `info` - info
+        * `warning` - warning
+    NullEnum:
+      type: 'null'
+    Path:
+      type: object
+      description: Simplified geometry with, per vertex, distance and time since departure.
+      properties:
+        polyline6:
+          type: string
+          readOnly: true
+        distance_m:
+          type: array
+          items:
+            type: integer
+          readOnly: true
+        elapsed_s:
+          type: array
+          items:
+            type: integer
+          readOnly: true
+      required:
+      - distance_m
+      - elapsed_s
+      - polyline6
+    Place:
+      type: object
+      properties:
+        label:
+          type: string
+        name:
+          type: string
+        region:
+          type:
+          - string
+          - 'null'
+        country_code:
+          type:
+          - string
+          - 'null'
+        lat:
+          type: number
+          format: double
+          readOnly: true
+        lon:
+          type: number
+          format: double
+          readOnly: true
+      required:
+      - country_code
+      - label
+      - lat
+      - lon
+      - name
+      - region
+    PlanRequest:
+      type: object
+      properties:
+        origin:
+          $ref: '#/components/schemas/LocationRequest'
+        destination:
+          $ref: '#/components/schemas/LocationRequest'
+        departure_time:
+          type: string
+          format: date-time
+        load_weight_lb:
+          type: number
+          format: double
+          maximum: 80000
+          minimum: 0.0
+        checkpoint_interval_mi:
+          $ref: '#/components/schemas/CheckpointIntervalMiEnum'
+        hos_breaks:
+          type: boolean
+          default: true
+      required:
+      - checkpoint_interval_mi
+      - departure_time
+      - destination
+      - load_weight_lb
+      - origin
+    PlanResponse:
+      type: object
+      properties:
+        plan_id:
+          type: string
+        generated_at:
+          type: string
+          format: date-time
+        inputs:
+          $ref: '#/components/schemas/TripInputs'
+        routes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Route'
+          readOnly: true
+        recommendation:
+          $ref: '#/components/schemas/Recommendation'
+        notices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notice'
+        weather_sampling:
+          oneOf:
+          - $ref: '#/components/schemas/WeatherSampling'
+          - type: 'null'
+      required:
+      - generated_at
+      - inputs
+      - notices
+      - plan_id
+      - recommendation
+      - routes
+      - weather_sampling
+    Recommendation:
+      type: object
+      properties:
+        route_id:
+          type: string
+        ranking:
+          type: array
+          items:
+            type: string
+        compared_with:
+          type:
+          - string
+          - 'null'
+          description: The route the rationale contrasts the recommendation with.
+        decisive_criterion:
+          oneOf:
+          - $ref: '#/components/schemas/CriterionEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        rationale:
+          type: string
+        weather_aware:
+          type: boolean
+        criteria:
+          type: array
+          items:
+            $ref: '#/components/schemas/CriterionRow'
+          readOnly: true
+      required:
+      - compared_with
+      - criteria
+      - decisive_criterion
+      - ranking
+      - rationale
+      - route_id
+      - weather_aware
+    RiskAssessment:
+      type: object
+      properties:
+        level:
+          allOf:
+          - $ref: '#/components/schemas/RiskLevelEnum'
+          readOnly: true
+        score:
+          type: integer
+          description: Risk score 0 (Low) – 4.
+        wind:
+          $ref: '#/components/schemas/Hazard'
+        rain:
+          $ref: '#/components/schemas/Hazard'
+        snow:
+          $ref: '#/components/schemas/Hazard'
+        drivers:
+          type: array
+          items:
+            $ref: '#/components/schemas/HazardEnum'
+          readOnly: true
+      required:
+      - drivers
+      - level
+      - rain
+      - score
+      - snow
+      - wind
+    RiskLevelEnum:
+      enum:
+      - low
+      - moderate
+      - high
+      - severe
+      - no_travel
+      type: string
+      description: |-
+        * `low` - Low
+        * `moderate` - Moderate
+        * `high` - High
+        * `severe` - Severe
+        * `no_travel` - No Travel
+    RiskLevelInfo:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/RiskLevelEnum'
+        label:
+          type: string
+        score:
+          type: integer
+      required:
+      - id
+      - label
+      - score
+    RiskProfile:
+      type: object
+      properties:
+        miles_by_level:
+          allOf:
+          - $ref: '#/components/schemas/MilesByLevel'
+          readOnly: true
+        unknown_miles:
+          type: number
+          format: double
+          readOnly: true
+        average_score:
+          type:
+          - number
+          - 'null'
+          format: double
+          readOnly: true
+        max_level:
+          allOf:
+          - $ref: '#/components/schemas/RiskLevelEnum'
+          readOnly: true
+      required:
+      - average_score
+      - max_level
+      - miles_by_level
+      - unknown_miles
+    Route:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        engine:
+          $ref: '#/components/schemas/RoutingEngineEnum'
+        vehicle_profile:
+          $ref: '#/components/schemas/VehicleProfileEnum'
+        distance_mi:
+          type: number
+          format: double
+          readOnly: true
+        drive_time_s:
+          type: integer
+          readOnly: true
+        travel_time_s:
+          type: integer
+          readOnly: true
+        departure_time:
+          type: string
+          format: date-time
+        arrival_time:
+          type: string
+          format: date-time
+        has_tolls:
+          type:
+          - boolean
+          - 'null'
+        rank:
+          type: integer
+          readOnly: true
+        recommended:
+          type: boolean
+          readOnly: true
+        risk:
+          oneOf:
+          - $ref: '#/components/schemas/RiskProfile'
+          - type: 'null'
+        stops:
+          type: array
+          items:
+            $ref: '#/components/schemas/Stop'
+        path:
+          $ref: '#/components/schemas/Path'
+        checkpoints:
+          type: array
+          items:
+            $ref: '#/components/schemas/Checkpoint'
+      required:
+      - arrival_time
+      - checkpoints
+      - departure_time
+      - distance_mi
+      - drive_time_s
+      - engine
+      - has_tolls
+      - id
+      - label
+      - path
+      - rank
+      - recommended
+      - risk
+      - stops
+      - travel_time_s
+      - vehicle_profile
+    RoutingEngineEnum:
+      enum:
+      - valhalla
+      - osrm
+      type: string
+      description: |-
+        * `valhalla` - valhalla
+        * `osrm` - osrm
+    Rules:
+      type: object
+      properties:
+        levels:
+          type: array
+          items:
+            $ref: '#/components/schemas/RiskLevelInfo'
+        hazards:
+          type: array
+          items:
+            $ref: '#/components/schemas/HazardRule'
+        load_rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoadRule'
+        ranking_criteria:
+          type: array
+          items:
+            type: string
+        wind_metric:
+          type: string
+      required:
+      - hazards
+      - levels
+      - load_rules
+      - ranking_criteria
+      - wind_metric
+    Stop:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/StopKindEnum'
+        lat:
+          type: number
+          format: double
+          readOnly: true
+        lon:
+          type: number
+          format: double
+          readOnly: true
+        distance_mi:
+          type: number
+          format: double
+          readOnly: true
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+      required:
+      - distance_mi
+      - ends_at
+      - kind
+      - lat
+      - lon
+      - starts_at
+    StopKindEnum:
+      enum:
+      - break
+      - rest
+      type: string
+      description: |-
+        * `break` - Break
+        * `rest` - Rest
+    Threshold:
+      type: object
+      properties:
+        level:
+          allOf:
+          - $ref: '#/components/schemas/RiskLevelEnum'
+          readOnly: true
+        value:
+          type: number
+          format: double
+        inclusive:
+          type: boolean
+          description: 'True: value ≥ threshold; false: value >.'
+      required:
+      - inclusive
+      - level
+      - value
+    TripInputs:
+      type: object
+      properties:
+        origin:
+          $ref: '#/components/schemas/Waypoint'
+        destination:
+          $ref: '#/components/schemas/Waypoint'
+        departure_time:
+          type: string
+          format: date-time
+        load_weight_lb:
+          type: number
+          format: double
+        checkpoint_interval_mi:
+          type: integer
+        hos_breaks:
+          type: boolean
+      required:
+      - checkpoint_interval_mi
+      - departure_time
+      - destination
+      - hos_breaks
+      - load_weight_lb
+      - origin
+    VehicleProfileEnum:
+      enum:
+      - truck
+      - car
+      type: string
+      description: |-
+        * `truck` - truck
+        * `car` - car
+    Waypoint:
+      type: object
+      properties:
+        label:
+          type: string
+        lat:
+          type: number
+          format: double
+          readOnly: true
+        lon:
+          type: number
+          format: double
+          readOnly: true
+      required:
+      - label
+      - lat
+      - lon
+    WeatherConditions:
+      type: object
+      properties:
+        wind_mph:
+          type: number
+          format: double
+          readOnly: true
+        gust_mph:
+          type:
+          - number
+          - 'null'
+          format: double
+          readOnly: true
+        rain_in_hr:
+          type: number
+          format: double
+          readOnly: true
+        snow_in_hr:
+          type: number
+          format: double
+          readOnly: true
+        temperature_f:
+          type:
+          - number
+          - 'null'
+          format: double
+          readOnly: true
+        weather_code:
+          type:
+          - integer
+          - 'null'
+        description:
+          type:
+          - string
+          - 'null'
+          readOnly: true
+      required:
+      - description
+      - gust_mph
+      - rain_in_hr
+      - snow_in_hr
+      - temperature_f
+      - weather_code
+      - wind_mph
+    WeatherSampling:
+      type: object
+      properties:
+        lattice_deg:
+          type: number
+          format: double
+          description: Forecast locations snap to this lattice.
+        locations:
+          type: integer
+        fetched_locations:
+          type: integer
+          description: Locations not served from cache.
+      required:
+      - fetched_locations
+      - lattice_deg
+      - locations
