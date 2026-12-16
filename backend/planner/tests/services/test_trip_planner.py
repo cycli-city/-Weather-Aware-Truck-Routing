@@ -13,7 +13,7 @@ from planner.domain.risk import RiskLevel
 from planner.domain.route import DrivingRoute, RoutingEngine
 from planner.providers.errors import UpstreamRateLimitedError
 from planner.services.forecasts import ForecastService
-from planner.services.notices import NoticeCode
+from planner.services.notices import NoticeCode, retry_hint
 from planner.services.route_finder import RouteFinder
 from planner.services.trip_planner import InvalidTripError, TripPlanner, TripRequest, Waypoint
 from planner.tests.factories import make_route
@@ -171,3 +171,16 @@ def test_identical_endpoints_are_rejected() -> None:
     same = TripRequest(trip.origin, trip.origin, trip.departure, 0.0, 10, hos_breaks=True)
     with pytest.raises(InvalidTripError):
         make_planner().plan(same)
+
+
+@pytest.mark.parametrize(
+    ("retry_after_s", "hint"),
+    [
+        (None, "Try again in a minute."),
+        (30.0, "Try again in a minute."),
+        (600.0, "Try again in about 10 minutes."),
+        (86_400.0, "The provider's quota is exhausted for now; try again later."),
+    ],
+)
+def test_retry_hints_are_human(retry_after_s: float | None, hint: str) -> None:
+    assert retry_hint(retry_after_s) == hint

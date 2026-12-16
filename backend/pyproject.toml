@@ -129,6 +129,7 @@ branch = true
 omit = ["*/tests/*", "config/wsgi.py", "config/asgi.py"]
 
 [tool.coverage.report]
+fail_under = 92
 show_missing = true
 skip_covered = true
 exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "@overload"]
