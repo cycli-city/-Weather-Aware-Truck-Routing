@@ -239,8 +239,12 @@ PLANNER = {
     "VALHALLA_URL": env_str("VALHALLA_URL", "https://valhalla1.openstreetmap.de"),
     "VALHALLA_MAX_DISTANCE_KM": env_float("VALHALLA_MAX_DISTANCE_KM", 1490.0, minimum=10.0),
     "OSRM_URL": env_str("OSRM_URL", "https://router.project-osrm.org"),
+    # Commercial keys are only accepted by the customer endpoint.
     "OPEN_METEO_FORECAST_URL": env_str(
-        "OPEN_METEO_FORECAST_URL", "https://api.open-meteo.com/v1/forecast"
+        "OPEN_METEO_FORECAST_URL",
+        "https://customer-api.open-meteo.com/v1/forecast"
+        if env_optional_str("OPEN_METEO_API_KEY")
+        else "https://api.open-meteo.com/v1/forecast",
     ),
     "OPEN_METEO_GEOCODING_URL": env_str(
         "OPEN_METEO_GEOCODING_URL", "https://geocoding-api.open-meteo.com/v1/search"
