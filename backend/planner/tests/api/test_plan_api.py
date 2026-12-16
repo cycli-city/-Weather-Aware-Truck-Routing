@@ -15,6 +15,7 @@ from planner.providers.errors import (
     LocationNotRoutableError,
     RouteNotFoundError,
     UpstreamRateLimitedError,
+    UpstreamResponseError,
     UpstreamUnavailableError,
 )
 from planner.tests.api.conftest import ApiValidator, failing_router
@@ -162,6 +163,43 @@ def test_upstream_rate_limit_sets_retry_after(
 
     assert response.status_code == 503
     assert response.headers["Retry-After"] == "13"
+    error = response.json()["error"]
+    assert error["message"] == (
+        "The truck routing service is receiving too many requests. Try again in a minute."
+    )
+    assert error["details"] == {"provider": "valhalla"}
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (
+            UpstreamUnavailableError("osrm is unavailable (ConnectTimeout).", provider="osrm"),
+            "The road routing service is not responding. Try again in a minute.",
+        ),
+        (
+            UpstreamResponseError("Valhalla error 999 (HTTP 500): boom", provider="valhalla"),
+            "The truck routing service sent an answer we could not use. Try again in a minute.",
+        ),
+        (
+            UpstreamUnavailableError("down", provider="mystery"),
+            "An external service is not responding. Try again in a minute.",
+        ),
+    ],
+)
+def test_infrastructure_failures_are_described_in_plain_language(
+    monkeypatch: pytest.MonkeyPatch,
+    services: Services,
+    client: Client,
+    departure: str,
+    error: Exception,
+    message: str,
+) -> None:
+    finder = services.trip_planner._route_finder  # test seam
+    monkeypatch.setattr(finder, "_truck_router", failing_router(error))
+    monkeypatch.setattr(finder, "_road_router", failing_router(error))
+
+    assert post(client, body(departure)).json()["error"]["message"] == message
 
 
 def test_unexpected_errors_do_not_leak_internals(

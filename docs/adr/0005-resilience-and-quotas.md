@@ -28,6 +28,10 @@ independently.
   - If weather is unavailable, the plan still returns routes ranked by travel
     time, with a notice saying why and when to retry ("Try again in a
     minute.").
+  - **All or nothing.** If any forecast batch of a plan fails, the plan is
+    ranked by travel time, even when other batches succeeded. Partial data
+    would bias the ranking: a route could look safest only because its
+    dangerous stretch happened to fall in the missing batch.
   - Partial forecasts are flagged, and so are trips where every route crosses
     No Travel conditions.
   - Routing falls back to the other engine (ADR 0001).

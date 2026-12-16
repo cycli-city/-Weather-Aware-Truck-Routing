@@ -26,6 +26,7 @@ from planner.providers.errors import (
     UpstreamResponseError,
     UpstreamUnavailableError,
 )
+from planner.services.notices import retry_hint
 from planner.services.trip_planner import InvalidTripError
 
 logger = logging.getLogger(__name__)
@@ -58,6 +59,32 @@ _PROVIDER_ERRORS: dict[type[ProviderError], _Mapping] = {
     UpstreamUnavailableError: _Mapping(status.HTTP_503_SERVICE_UNAVAILABLE, "upstream_unavailable"),
     UpstreamResponseError: _Mapping(status.HTTP_502_BAD_GATEWAY, "upstream_error"),
 }
+
+
+# What each upstream does, in the words a driver would use.
+_SERVICE_NAMES: dict[str, str] = {
+    "valhalla": "truck routing",
+    "osrm": "road routing",
+    "open-meteo": "weather forecast",
+    "open-meteo-geocoding": "place search",
+}
+
+
+def _user_message(exc: ProviderError) -> str:
+    """Plain-language text for the error envelope; the technical message goes to the logs.
+
+    Route, location and distance errors are already written for drivers;
+    infrastructure failures are described by what stopped working.
+    """
+    known = _SERVICE_NAMES.get(exc.provider)
+    service = f"The {known} service" if known else "An external service"
+    if isinstance(exc, UpstreamRateLimitedError):
+        return f"{service} is receiving too many requests. {retry_hint(exc.retry_after_s)}"
+    if isinstance(exc, UpstreamUnavailableError):
+        return f"{service} is not responding. Try again in a minute."
+    if isinstance(exc, UpstreamResponseError):
+        return f"{service} sent an answer we could not use. Try again in a minute."
+    return exc.message
 
 
 def error_response(
@@ -126,7 +153,7 @@ def _provider_error(exc: ProviderError) -> Response:
     return error_response(
         mapping.status,
         mapping.code,
-        exc.message,
+        _user_message(exc),
         details={"provider": exc.provider},
         headers=headers,
     )
