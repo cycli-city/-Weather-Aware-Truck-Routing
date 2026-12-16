@@ -113,6 +113,25 @@ def test_health(client: Client) -> None:
     assert response.json() == {"status": "ok", "version": "1.0.0"}
 
 
+def test_responses_carry_security_headers(client: Client) -> None:
+    headers = client.get("/api/v1/health").headers
+
+    policy = headers["Content-Security-Policy"]
+    assert "default-src 'self'" in policy
+    assert "script-src 'self';" in policy  # no inline or remote scripts
+    assert "frame-ancestors 'none'" in policy
+    assert "geolocation=()" in headers["Permissions-Policy"]
+    assert headers["X-Content-Type-Options"] == "nosniff"
+    assert headers["X-Frame-Options"] == "DENY"
+
+
+def test_api_docs_are_exempt_from_the_content_security_policy(client: Client) -> None:
+    """Swagger UI is loaded from a CDN, which the app's policy would block."""
+    response = client.get("/api/docs/")
+    assert response.status_code == 200
+    assert "Content-Security-Policy" not in response.headers
+
+
 def test_request_id_is_echoed_when_safe(client: Client) -> None:
     assert (
         client.get("/api/v1/health", HTTP_X_REQUEST_ID="abc-123").headers["X-Request-ID"]
