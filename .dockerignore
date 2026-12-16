@@ -1,0 +1,21 @@
+# Keep the build context small and free of local state and secrets.
+.git
+**/.env
+**/.env.*
+!.env.example
+**/node_modules
+**/__pycache__
+**/*.py[cod]
+backend/.venv
+backend/staticfiles
+backend/.mypy_cache
+backend/.ruff_cache
+backend/.pytest_cache
+backend/.hypothesis
+backend/htmlcov
+backend/.coverage*
+frontend/dist
+frontend/coverage
+frontend/test-results
+frontend/playwright-report
+frontend/node_modules/.tmp

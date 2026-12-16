@@ -1,0 +1,25 @@
+# Render Blueprint: one Docker web service serving the API and the app.
+# Deploy: Render dashboard → New → Blueprint → select this repository.
+services:
+  - type: web
+    name: weather-aware-truck-routing
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      # Render terminates TLS in front of the container.
+      - key: DJANGO_SECURE_SSL_REDIRECT
+        value: "1"
+      - key: DJANGO_HSTS_SECONDS
+        value: "31536000"
+      - key: NUM_PROXIES
+        value: "1"
+      - key: WEB_CONCURRENCY
+        value: "2"
+      # Optional: a commercial Open-Meteo key avoids the shared free-tier limits.
+      - key: OPEN_METEO_API_KEY
+        sync: false

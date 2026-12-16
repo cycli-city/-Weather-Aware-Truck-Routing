@@ -1,0 +1,32 @@
+# Production-like local stack: the app image plus Redis as a shared cache.
+#
+#   export DJANGO_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(50))')"
+#   docker compose up --build        # then open http://localhost:8000
+services:
+  web:
+    build: .
+    image: weather-aware-truck-routing:local
+    ports:
+      - "8000:8000"
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY, see the comment at the top of compose.yaml}
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      DJANGO_TRUST_X_FORWARDED_PROTO: "0"
+      CACHE_BACKEND: redis
+      REDIS_URL: redis://redis:6379/0
+      OPEN_METEO_API_KEY: ${OPEN_METEO_API_KEY:-}
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    # A cache, not a database: no persistence, evict least-recently-used keys.
+    command: [redis-server, --save, "", --appendonly, "no", --maxmemory, 128mb, --maxmemory-policy, allkeys-lru]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
