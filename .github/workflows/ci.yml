@@ -1,0 +1,141 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend · lint, types, tests, schema, audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install dependencies (locked)
+        run: uv sync --frozen
+
+      - name: Format
+        run: uv run ruff format --check .
+
+      - name: Lint (incl. security rules)
+        run: uv run ruff check .
+
+      - name: Type-check (mypy --strict)
+        run: uv run mypy .
+
+      - name: Test with coverage
+        run: uv run pytest --cov --cov-report=term --cov-report=xml
+
+      - name: OpenAPI schema is valid and committed
+        env:
+          DJANGO_SECRET_KEY: ci-schema-generation-only
+        run: |
+          uv run python manage.py spectacular --file openapi.yaml --validate --fail-on-warn
+          git diff --exit-code -- openapi.yaml
+
+      - name: Audit runtime dependencies
+        run: |
+          uv export --frozen --no-dev --extra redis --no-emit-project --format requirements.txt -o "$RUNNER_TEMP/requirements.txt"
+          uv run pip-audit --strict --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
+
+  frontend:
+    name: Frontend · lint, types, unit, build, e2e, audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies (locked)
+        run: npm ci
+
+      - name: API types match the committed OpenAPI schema
+        run: |
+          npm run gen:api
+          git diff --exit-code -- src/api/schema.gen.ts
+
+      - name: Format
+        run: npm run format:check
+
+      - name: Lint (type-aware, a11y)
+        run: npm run lint
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Unit and component tests
+        run: npm test -- --coverage
+
+      - name: Production build
+        run: npm run build
+
+      - name: Install Playwright's Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end tests (production build, recorded API fixtures)
+        run: npm run e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report
+          retention-days: 7
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+
+  image:
+    name: Container · build and smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build image
+        run: docker build --tag weather-aware-truck-routing:ci .
+
+      - name: Smoke test
+        run: |
+          docker run --detach --name app --publish 8000:8000 \
+            --env DJANGO_SECRET_KEY=ci-smoke-test-only weather-aware-truck-routing:ci
+          for attempt in $(seq 1 30); do
+            curl --fail --silent http://localhost:8000/api/v1/health && break
+            sleep 1
+          done
+          curl --fail --silent http://localhost:8000/api/v1/health | grep -q '"status":"ok"'
+          curl --fail --silent http://localhost:8000/ | grep -q '<div id="root">'
+          curl --fail --silent --head http://localhost:8000/ | grep -qi '^content-security-policy:'
+          curl --fail --silent http://localhost:8000/api/v1/rules > /dev/null
+          test "$(docker exec app id -u)" != "0"
+
+      - name: Container logs
+        if: always()
+        run: docker logs app || true
