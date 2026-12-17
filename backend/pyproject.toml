@@ -5,7 +5,7 @@ description = "Weather-aware truck route planning API: routes, checkpoint weathe
 readme = "../README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "django>=5.2,<5.3",
+    "django>=5.2,<6.2",
     "djangorestframework>=3.16,<4",
     "drf-spectacular>=0.28,<1",
     "django-cors-headers>=4.4,<5",
@@ -27,7 +27,7 @@ dev = [
     "respx>=0.22",
     "ruff>=0.9",
     "mypy>=1.14",
-    "django-stubs[compatible-mypy]>=5.2,<5.3",
+    "django-stubs[compatible-mypy]>=5.2,<6.2",
     "djangorestframework-stubs[compatible-mypy]>=3.16",
     "pip-audit>=2.7",
     "types-jsonschema>=4.23",
