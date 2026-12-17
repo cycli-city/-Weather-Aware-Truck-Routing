@@ -21,6 +21,7 @@ import logging
 import random
 import time
 from collections.abc import Callable, Mapping
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -94,6 +95,11 @@ class HttpClient:
                 self._pause(self._backoff_s * 2 ** (transient_failures - 1))
             elif outcome.status_code == 429 and not rate_limited:
                 rate_limited = True
+                logger.warning(
+                    "%s answered 429: %s",
+                    provider,
+                    _rate_limit_reason(outcome) or "no reason given",
+                )
                 self._pause(self._rate_limit_pause_s)
             elif outcome.status_code == 429:
                 raise UpstreamRateLimitedError(
@@ -158,12 +164,38 @@ def json_body(response: httpx.Response, *, provider: str) -> Any:
 
 
 def _retry_after_s(response: httpx.Response) -> float | None:
-    """Seconds until the quota resets, from ``Retry-After`` or ``X-RateLimit-Reset``."""
+    """Seconds until the quota resets, from the headers or else the upstream's reason text."""
     retry_after = response.headers.get("Retry-After")
     if retry_after and retry_after.strip().isdigit():
         return float(retry_after)
     reset_epoch = response.headers.get("X-RateLimit-Reset")
+    if reset_epoch:
+        try:
+            return max(0.0, float(reset_epoch) - time.time())
+        except ValueError:
+            pass
+    return _delay_from_reason(_rate_limit_reason(response))
+
+
+def _rate_limit_reason(response: httpx.Response) -> str:
+    """The upstream's own explanation of a 429 (Open-Meteo: ``{"reason": "..."}``)."""
     try:
-        return max(0.0, float(reset_epoch) - time.time()) if reset_epoch else None
+        body = response.json()
     except ValueError:
-        return None
+        return ""
+    reason = body.get("reason") if isinstance(body, dict) else None
+    return reason if isinstance(reason, str) else ""
+
+
+def _delay_from_reason(reason: str, *, now: datetime | None = None) -> float | None:
+    """Seconds until a quota named in a reason resets ("Minutely/Hourly/Daily ... limit")."""
+    lowered = reason.lower()
+    now = now or datetime.now(UTC)
+    if "minutely" in lowered:
+        return 60.0
+    if "hourly" in lowered:
+        return float(3600 - (now.minute * 60 + now.second))
+    if "daily" in lowered:  # counters reset at midnight UTC
+        midnight = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+        return (midnight - now).total_seconds()
+    return None

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import httpx
 import pytest
 
@@ -10,7 +12,7 @@ from planner.providers.errors import (
     UpstreamResponseError,
     UpstreamUnavailableError,
 )
-from planner.providers.http import json_body
+from planner.providers.http import _delay_from_reason, json_body
 from planner.tests.providers.conftest import make_client
 
 URL = "https://api.example.test/v1/thing"
@@ -83,6 +85,32 @@ def test_persistent_rate_limit_is_raised_with_retry_after() -> None:
         make_client(handler).get(URL, provider="test")
     assert caught.value.retry_after_s == 42.0
     assert calls == 2
+
+
+def test_rate_limit_delay_comes_from_the_upstream_reason_when_headers_are_absent() -> None:
+    def handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            429,
+            json={"reason": "Minutely API request limit exceeded. Please try again in one minute."},
+        )
+
+    with pytest.raises(UpstreamRateLimitedError) as caught:
+        make_client(handler).get(URL, provider="test")
+    assert caught.value.retry_after_s == 60.0
+
+
+@pytest.mark.parametrize(
+    ("reason", "expected_s"),
+    [
+        ("Minutely API request limit exceeded.", 60.0),
+        ("Hourly API request limit exceeded.", 1800.0),  # at 12:30:00
+        ("Daily API request limit exceeded. Please try again tomorrow.", 11.5 * 3600),
+        ("Too many requests", None),
+        ("", None),
+    ],
+)
+def test_delay_from_reason(reason: str, expected_s: float | None) -> None:
+    assert _delay_from_reason(reason, now=datetime(2026, 12, 17, 12, 30, tzinfo=UTC)) == expected_s
 
 
 def test_non_retryable_server_error() -> None:
