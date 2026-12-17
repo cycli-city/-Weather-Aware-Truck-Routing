@@ -16,6 +16,8 @@ how conditions develop while each route's truck moves along the map.
 <sub>Screenshot of the end-to-end test fixtures: real routes through a
 <em>synthetic</em> storm, so every risk level is visible.</sub>
 
+**Live demo:** <https://weather-aware-truck-routing-xxs6.onrender.com> (free tier: the first request after a quiet period takes about 30 seconds to wake the server).
+
 **Contents:**
 [Features](#features) ·
 [How it works](#how-it-works) ·
