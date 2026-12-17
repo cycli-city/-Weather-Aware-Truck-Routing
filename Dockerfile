@@ -5,7 +5,7 @@
 # Run:   docker run -p 8000:8000 -e DJANGO_SECRET_KEY=... wxroute
 
 # ---- 1. Frontend: type-check and build the static app -----------------------
-FROM node:22-alpine AS frontend
+FROM node:25-alpine AS frontend
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
