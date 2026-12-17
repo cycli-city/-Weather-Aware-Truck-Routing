@@ -13,7 +13,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # ---- 2. Backend dependencies, resolved from the lockfile --------------------
-FROM python:3.13-slim AS python-deps
+FROM python:3.15-slim AS python-deps
 COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
@@ -24,7 +24,7 @@ COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --frozen --no-dev --extra redis
 
 # ---- 3. Runtime: no build tools, unprivileged user --------------------------
-FROM python:3.13-slim AS runtime
+FROM python:3.15-slim AS runtime
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
