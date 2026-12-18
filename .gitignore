@@ -37,3 +37,6 @@ Thumbs.db
 # --- Runtime --------------------------------------------------------------
 *.log
 .cache/
+
+# Recorded walkthrough (deliverable, not source)
+walkthrough-video/
